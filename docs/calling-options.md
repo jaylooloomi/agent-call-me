@@ -30,3 +30,15 @@
 ## 目前條件
 
 接聽端 iPhone 已安裝 Telegram，沒有第二個一般 Telegram 帳號。Telegram 暫不撥；可先用 AgentRing 免費託管驗鎖屏，也可選 Ringback＋Linphone 避開分鐘額度。未安裝、未登入、未撥號。
+
+## 追加：排除 AgentRing 免費 10 分鐘額度
+
+不把只能推通知、必須點連結、只能接聽或只能播錄音的方案當作符合條件。以下是新增的實際通話基礎，不代表已有完整 AI 成品。
+
+| 路徑 | 已公開的能力 | 尚待驗／限制 |
+|---|---|---|
+| [Jami](https://jami.net/)／[程式介面](https://docs.jami.net/developer/new-developers/apis-of-jami.html) | 免費開源，有 iPhone App、語音通話和可由程式控制的 CallManager；[官方隱私說明](https://jami.net/be/privacy-policy/)載明註冊不用電話或電子郵件，並有免費 DHT proxy 協助手機推播。 | 撥出端與接收端用不同的免費 Jami 身分，不用第二門號。仍需串離線中文聽寫／合成，實測 iPhone 鎖屏；未找到現成完整的 Agent 外撥應用。 |
+| [Signal CLI](https://github.com/AsamK/signal-cli/pull/1932) | 已合併實驗性一對一外撥、來電狀態與雙向虛擬音訊；作者測試框架使用 Android 模擬器。 | CLI 非 Signal 官方客戶端。需要帳號；[issue #2041](https://github.com/AsamK/signal-cli/issues/2041)報告連結裝置發話不穩，尚不能承諾一個已登入帳號就能打給自己，也沒有實測你的 iPhone。 |
+| [Element／Matrix](https://github.com/element-hq/element-call) | 開源、自架、語音通話；[iOS 專案](https://github.com/element-hq/element-call-ios/blob/main/CHANGES.md)記載一對一響鈴流程。 | 需做 AI 媒體橋接；[iPhone 鎖屏未響的回報](https://github.com/element-hq/element-x-ios/issues/6389)使它暫不作首選，不宣稱所有部署都有此問題。 |
+
+優先判斷：**想換一條不用另外找電話號碼的路，先試 Jami；希望少寫程式，仍以 Ringback＋Linphone 為近成品基準**。以上走網路通話，非電信手機號碼、不預設付費語音模型；本機運算、電力、網路或自架成本另計。均未實際安裝或撥號。
