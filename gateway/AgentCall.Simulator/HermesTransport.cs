@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace AgentCall;
@@ -42,7 +42,7 @@ internal sealed class HermesTransport : ICallTransport, IDisposable
         using var deadline = new CancellationTokenSource(remaining < TimeSpan.FromSeconds(48) ? remaining : TimeSpan.FromSeconds(48));
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
-            Content = JsonContent.Create(new { first_message = "您好，這是 Agent 來電。", reason = "Agent 來電", device = deviceId })
+            Content = new StringContent(JsonSerializer.Serialize(new { first_message = "您好，這是 Agent 來電。", reason = "Agent 來電", device = deviceId }), Encoding.UTF8, "application/json")
         };
         request.Headers.Authorization = credential;
         try

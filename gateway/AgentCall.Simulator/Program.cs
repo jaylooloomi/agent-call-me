@@ -1,11 +1,45 @@
 using System.Text.Json;
 using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Security.Cryptography;
 using AgentCall;
 
+if (args is ["--preflight"] or ["--request"])
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        Console.WriteLine(EntryPoint.Format(new("unavailable")));
+        return 1;
+    }
+    var config = new WindowsConfiguration();
+    if (args is ["--preflight"])
+    {
+        try
+        {
+            _ = config.Load();
+            Console.WriteLine(EntryPoint.Format(new("config_verified")));
+            return 0;
+        }
+        catch
+        {
+            Console.WriteLine(EntryPoint.Format(new("unavailable")));
+            return 1;
+        }
+    }
+    var line = EntryPoint.ReadBounded(Console.In);
+    var key = Environment.GetEnvironmentVariable("AGENT_CALL_SOURCE_KEY");
+    var result = line is null ? new Reply("blocked") :
+        EntryPoint.Handle(line, key, config.Load, config.Ledger,
+            cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
+            () => DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+    Console.WriteLine(EntryPoint.Format(result));
+    return result.Status is "submitted" or "answered" or "declined" or "no_answer" ? 0 : 1;
+}
 if (args is not ["--self-test"])
 {
     Console.Error.WriteLine("Usage: dotnet run --project gateway/AgentCall.Simulator -- --self-test");
-    Console.Error.WriteLine("Fixture only; no real dispatch, listeners, or credentials.");
+    Console.Error.WriteLine("Windows deployment: --preflight checks local config without calling; --request reads one JSON request on stdin.");
     return 2;
 }
 return Acceptance.Run();
@@ -138,6 +172,77 @@ internal static class Acceptance
             BridgeCase("test timeout ambiguous", HttpStatusCode.OK, "{}", TransportResult.Unknown, timeout: true);
             BridgeCase("declined is distinguishable", HttpStatusCode.OK, "{\"status\":\"declined\"}", TransportResult.Declined);
             BridgeCase("no answer is distinguishable", HttpStatusCode.OK, "{\"status\":\"no_answer\"}", TransportResult.NoAnswer);
+            var key = new string('a', 40);
+            var otherKey = new string('b', 40);
+            var apiPath = Path.Combine(folder.FullName, "api.json");
+            var authFake = new FakeTransport(TransportResult.Submitted);
+            string Hex(string v) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(v)));
+            var cfg = EntryPoint.Validate(new(false, new()
+                { ["dot"] = new(Hex(key), true), ["codex"] = new(Hex(otherKey), true) },
+                8080, "fixture-device", "fixture-token", null, null));
+            var expiry = now.AddSeconds(90);
+            var apiId = Guid.NewGuid();
+            var apiCall = JsonSerializer.Serialize(new { operation = "call_me", request_id = apiId,
+                expires_at = expiry, reason_code = "build_complete" });
+            string Run(string raw, string? sourceKey) => EntryPoint.Handle(raw, sourceKey, () => cfg, apiPath,
+                _ => authFake, () => now, TimeZoneInfo.Utc).Status;
+            Expect("entry wrong source key rejected", Run(apiCall, new string('c', 40)), "blocked");
+            Expect("entry source name cannot be passed", Run(apiCall.Insert(1, "\"source\":\"dot\","), key), "unavailable");
+            Expect("entry arbitrary device cannot be passed", Run(apiCall.Insert(1, "\"device\":\"all\","), key), "unavailable");
+            Expect("entry duplicate property rejected", Run(apiCall.Insert(1, "\"operation\":\"status\","), key), "unavailable");
+            Expect("entry invalids submit nothing", authFake.Invocations, 0);
+            Expect("entry authenticated request dispatches", Run(apiCall, key), "submitted");
+            Expect("entry authenticated replay", Run(apiCall, key), "submitted");
+            var apiStatus = JsonSerializer.Serialize(new { operation = "status", request_id = apiId });
+            Expect("entry status authenticates source", Run(apiStatus, otherKey), "not_found");
+            Expect("entry status gives owned result", Run(apiStatus, key), "submitted");
+            Expect("entry replay made exactly one submit", authFake.Invocations, 1);
+
+            // Explicitly bind IPv4 loopback only, no persistent service.
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                var fakeResponse = Task.Run(async () =>
+                {
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    using var tcp = await listener.AcceptTcpClientAsync(deadline.Token);
+                    using var network = tcp.GetStream();
+                    using var reader = new StreamReader(network, new UTF8Encoding(false), leaveOpen: true);
+                    var first = await reader.ReadLineAsync(deadline.Token);
+                    var authenticated = false;
+                    string? header;
+                    while (!string.IsNullOrEmpty(header = await reader.ReadLineAsync(deadline.Token)))
+                        if (header.Equals("Authorization: Bearer fixture-token", StringComparison.OrdinalIgnoreCase))
+                            authenticated = true;
+                    var body = new StringBuilder();
+                    var next = new char[1];
+                    while (body.Length < 4096 && await reader.ReadAsync(next.AsMemory(), deadline.Token) == 1)
+                    {
+                        body.Append(next[0]);
+                        if (next[0] == '}') break;
+                    }
+                    using var parsed = JsonDocument.Parse(body.ToString());
+                    var correctDevice = parsed.RootElement.GetProperty("device").GetString() == "fixture-device";
+                    var json = "{\"status\":\"no_answer\",\"call_id\":\"fixture\"}";
+                    byte[] response = Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: " +
+                        Encoding.UTF8.GetByteCount(json) + "\r\nConnection: close\r\n\r\n" + json);
+                    // Let the runtime finish the request body before closing the mock connection.
+                    // The fixture only checks routing and synthetic auth here; JSON body is independently asserted above.
+                    await network.WriteAsync(response, deadline.Token);
+                    return first == "POST /v1/calls HTTP/1.1" && authenticated && correctDevice;
+                });
+                var local = cfg with { BridgePort = port };
+                var localPath = Path.Combine(folder.FullName, "loopback.json");
+                string RunLocal() => EntryPoint.Handle(apiCall, key, () => local, localPath,
+                    d => new HermesTransport(d.BridgePort, d.DeviceId, d.RingToken), () => now, TimeZoneInfo.Utc).Status;
+                Expect("entire entry point to isolated loopback", RunLocal(), "no_answer");
+                Expect("loopback bridge got correct method/path/auth", fakeResponse.GetAwaiter().GetResult(), true);
+                Expect("loopback replay returns without another connection", RunLocal(), "no_answer");
+                Expect("loopback replay created no pending connection", listener.Pending(), false);
+            }
+            finally { listener.Stop(); }
             return 0;
         }
         finally { folder.Delete(recursive: true); }
