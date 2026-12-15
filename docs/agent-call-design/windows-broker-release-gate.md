@@ -1,6 +1,6 @@
 # Windows release gate: isolate the Agent Call broker
 
-Status: design and release gate, not deployed. A controlled one-owner acceptance of the CLI is not proof the final command safely serves other Agent processes.
+Status: synthetic broker prototype exercised on Windows; no production broker was provisioned. A controlled one-owner acceptance of the CLI is not proof the final command safely serves other Agent processes.
 
 ## Trust boundary
 
@@ -20,3 +20,5 @@ Use a local-only named pipe with OS ACLs, remote clients explicitly rejected, an
 ## Correlation and handset evidence
 
 [Hermes Bridge v0.7.2](https://github.com/Quavon-dev/hermes-call/blob/v0.7.2/docs/bridge.md) documents an opaque `call_id` in `POST /v1/calls` responses. The request contract does not advertise a caller-supplied idempotency or correlation field. The gateway must reserve its own request UUID first, not rely on Hermes for deduplication. The current candidate intentionally does not persist the provider's call ID. A later broker can retain a bounded/hash-derived correlation from the verified response, when present, without deriving or saving a device ID; a timed-out response may never yield one. Do not claim a supported callback/API for iPhone ring proof without verifying it separately. For initial controlled acceptance, match the owned request UUID and time to the user's observation on the locked handset rather than treating provider `answered`/`no_answer`, a successful HTTP result, or APNs receipt as evidence of the actual screen state.
+
+The prototype uses one first-instance Windows named pipe (`PIPE_REJECT_REMOTE_CLIENTS`), an explicit SID ACL, client identity from pipe impersonation, and one bounded UTF-8 frame (little-endian 4-byte byte count). The controlled child process reused one ledger for two calls and dispatched once. The test also rejected a competing pipe server, canceled incomplete/oversized input, and rejected a connected client excluded from the peer SID map. This did not use a second Windows logon, exercise a remote machine, or authorize a real transport.

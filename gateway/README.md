@@ -48,3 +48,11 @@ The ledger is bounded, file-locked and fails closed on invalid state; the accept
 Use the full path to the prebuilt .NET executable as the command with sole argument `--mcp` in a trusted client launcher; give each client its own process-local key. This implementation advertises [MCP 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle) with `call_me` and `call_status`. It uses UTF-8, newline-framed JSON-RPC and no listener of its own. The launcher's UI should require an explicit owner decision for a real test call. Startup and tool calls are verified with a synthetic protocol harness, not live installations of Codex / Claude Code. Do not place real keys in version control or broad environment profiles.
 
 See the [Windows broker release gate](../docs/agent-call-design/windows-broker-release-gate.md) before allowing unattended client access.
+
+### Broker prototype (synthetic only)
+
+```powershell
+dotnet run --project gateway/AgentCall.Simulator -- --broker-self-test
+```
+
+This spawns a separate synthetic-only process using a random Windows pipe name and temporary ledger. It verifies the kernel local-only pipe setup, a single server instance, bounded framing, peer SID screening and same-key replay with no second fake dispatch. Release separation of different operating-system principal accounts, actual client launcher and Hermes credential provisioning are not configured or tested by this fixture. There is no real Hermes transport routed through the broker. See the release gate for what still needs to pass.

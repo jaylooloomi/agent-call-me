@@ -5,6 +5,17 @@ using System.Text;
 using System.Security.Cryptography;
 using AgentCall;
 
+if (args is ["--broker-self-test"])
+{
+    if (!OperatingSystem.IsWindows()) return 2;
+    BrokerAcceptance.Verify();
+    return 0;
+}
+if (args is ["--broker-fixture", var name, "allow" or "deny"])
+{
+    if (!OperatingSystem.IsWindows()) return 2;
+    return BrokerAcceptance.RunFixture(name, args[2] == "deny");
+}
 if (args is ["--preflight"] or ["--request"] or ["--mcp"])
 {
     if (!OperatingSystem.IsWindows())
