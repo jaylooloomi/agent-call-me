@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Net;
 using AgentCall;
 
 if (args is not ["--self-test"])
@@ -104,8 +105,59 @@ internal static class Acceptance
             now = now.AddMinutes(2);
             var rejection = new FakeTransport(TransportResult.Rejected);
             Expect("known transport rejection is blocked", New(adapter: rejection).Call(claude, Create()).Status, "blocked");
+            var direct = new FixtureHttp(HttpStatusCode.OK, "{\"status\":\"answered\"}");
+            using var hermes = new HermesTransport(8765, "fixture-phone-1", "synthetic-ring-token", direct);
+            Expect("documented answer does not imply audio", hermes.Submit(TimeSpan.FromSeconds(1)), TransportResult.Answered);
+            Expect("fixed local bridge endpoint", direct.Endpoint, "http://127.0.0.1:8765/v1/calls");
+            Expect("only one HTTP attempt", direct.Invocations, 1);
+            Expect("fixed transport verb", direct.Method, HttpMethod.Post);
+            using var payload = JsonDocument.Parse(direct.Body);
+            Expect("one fixed device", payload.RootElement.GetProperty("device").GetString()!, "fixture-phone-1");
+            Expect("generic locked-screen reason", payload.RootElement.GetProperty("reason").GetString()!, "Agent 來電");
+            Expect("expired dispatch makes no request", hermes.Submit(TimeSpan.Zero), TransportResult.Rejected);
+            Expect("HTTP attempts unchanged", direct.Invocations, 1);
+            var rejectedAll = false;
+            try { using var invalid = new HermesTransport(8765, "ALL", "fixture", new FixtureHttp(HttpStatusCode.OK, "{}")); }
+            catch (ArgumentException) { rejectedAll = true; }
+            Expect("broadcast target rejected", rejectedAll, true);
+
+            void BridgeCase(string label, HttpStatusCode code, string json, TransportResult expected, bool timeout = false)
+            {
+                var handler = new FixtureHttp(code, json, timeout);
+                using var adapter = new HermesTransport(8765, "fixture-phone", "fixture", handler);
+                Expect(label, adapter.Submit(TimeSpan.FromMilliseconds(timeout ? 10 : 2000)), expected);
+                Expect(label + " no retry", handler.Invocations, 1);
+            }
+            BridgeCase("401 definitely rejected", HttpStatusCode.Unauthorized, "{}", TransportResult.Rejected);
+            BridgeCase("403 definitely rejected", HttpStatusCode.Forbidden, "{}", TransportResult.Rejected);
+            BridgeCase("unrecognized 4xx ambiguous", HttpStatusCode.BadRequest, "{}", TransportResult.Unknown);
+            BridgeCase("5xx ambiguous", HttpStatusCode.BadGateway, "{}", TransportResult.Unknown);
+            BridgeCase("redirect not treated as delivery", HttpStatusCode.Redirect, "{}", TransportResult.Unknown);
+            BridgeCase("malformed 200 ambiguous", HttpStatusCode.OK, "not JSON", TransportResult.Unknown);
+            BridgeCase("unknown 200 ambiguous", HttpStatusCode.OK, "{\"status\":\"new\"}", TransportResult.Unknown);
+            BridgeCase("test timeout ambiguous", HttpStatusCode.OK, "{}", TransportResult.Unknown, timeout: true);
+            BridgeCase("declined is distinguishable", HttpStatusCode.OK, "{\"status\":\"declined\"}", TransportResult.Declined);
+            BridgeCase("no answer is distinguishable", HttpStatusCode.OK, "{\"status\":\"no_answer\"}", TransportResult.NoAnswer);
             return 0;
         }
         finally { folder.Delete(recursive: true); }
+    }
+}
+
+internal sealed class FixtureHttp(HttpStatusCode status, string json, bool timeout = false) : HttpMessageHandler
+{
+    internal int Invocations { get; private set; }
+    internal string Endpoint { get; private set; } = "";
+    internal HttpMethod Method { get; private set; } = HttpMethod.Get;
+    internal string Body { get; private set; } = "";
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        Invocations++;
+        Endpoint = request.RequestUri!.AbsoluteUri;
+        Method = request.Method;
+        if (timeout) await Task.Delay(Timeout.InfiniteTimeSpan, token);
+        Body = await request.Content!.ReadAsStringAsync(token);
+        return new(status) { Content = new StringContent(json) };
     }
 }

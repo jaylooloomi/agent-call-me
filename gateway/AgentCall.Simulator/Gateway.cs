@@ -14,7 +14,7 @@ internal sealed record Entry(Guid RequestId, string Source, string ReasonCode, D
 internal sealed record Policy(
     IReadOnlySet<string> Sources, bool Paused, TimeOnly? QuietStart, TimeOnly? QuietEnd,
     TimeZoneInfo LocalZone, TimeSpan GlobalCooldown, TimeSpan SourceCooldown);
-internal enum TransportResult { Submitted, Rejected, Unknown }
+internal enum TransportResult { Submitted, Rejected, Unknown, Answered, Declined, NoAnswer, RateLimited }
 internal interface ICallTransport
 {
     TransportResult Submit(TimeSpan remaining);
@@ -36,7 +36,7 @@ internal sealed class Gateway(string ledger, Func<Policy> currentPolicy, ICallTr
     private const string Reserved = "reserved";
     private static readonly TimeSpan Retention = TimeSpan.FromHours(24);
     private static readonly HashSet<string> Reasons = ["build_complete", "review_needed", "urgent_update"];
-    private static readonly HashSet<string> StoredStatuses = [Reserved, "submitted", "blocked", "expired", "delivery_unknown"];
+    private static readonly HashSet<string> StoredStatuses = [Reserved, "submitted", "blocked", "expired", "delivery_unknown", "answered", "declined", "no_answer", "rate_limited"];
     private static readonly JsonSerializerOptions JsonOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
     internal Reply Call(AuthenticatedSource? caller, Request request)
@@ -66,7 +66,7 @@ internal sealed class Gateway(string ledger, Func<Policy> currentPolicy, ICallTr
                 return new("rate_limited");
 
             // Unknown/reserved entries may represent in-flight dispatch. Never purge them here.
-            foreach (var stale in entries.Where(kv => kv.Value.Status is "blocked" or "submitted" or "expired" &&
+            foreach (var stale in entries.Where(kv => kv.Value.Status is not (Reserved or "delivery_unknown") &&
                 now - kv.Value.ReservedAt > Retention && kv.Value.ExpiresAt < now).Select(kv => kv.Key).ToArray())
                 entries.Remove(stale);
             if (entries.Count >= MaxEntries) return new("unavailable");
@@ -95,13 +95,17 @@ internal sealed class Gateway(string ledger, Func<Policy> currentPolicy, ICallTr
             {
                 TransportResult.Submitted => "submitted",
                 TransportResult.Rejected => "blocked",
+                TransportResult.Answered => "answered",
+                TransportResult.Declined => "declined",
+                TransportResult.NoAnswer => "no_answer",
+                TransportResult.RateLimited => "rate_limited",
                 _ => "delivery_unknown"
             };
             entries[key] = entry with { Status = status, Error = result switch
             {
                 TransportResult.Rejected => "transport_rejected",
-                TransportResult.Submitted => null,
-                _ => "transport_ambiguous"
+                TransportResult.Unknown => "transport_ambiguous",
+                _ => null
             }};
             try { Write(entries); }
             catch (Exception e) when (StorageError(e)) { return new("delivery_unknown"); }
