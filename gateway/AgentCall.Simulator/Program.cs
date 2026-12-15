@@ -5,11 +5,12 @@ using System.Text;
 using System.Security.Cryptography;
 using AgentCall;
 
-if (args is ["--preflight"] or ["--request"])
+if (args is ["--preflight"] or ["--request"] or ["--mcp"])
 {
     if (!OperatingSystem.IsWindows())
     {
-        Console.WriteLine(EntryPoint.Format(new("unavailable")));
+        if (args is ["--mcp"]) Console.Error.WriteLine("Agent Call requires a protected Windows deployment.");
+        else Console.WriteLine(EntryPoint.Format(new("unavailable")));
         return 1;
     }
     var config = new WindowsConfiguration();
@@ -27,12 +28,30 @@ if (args is ["--preflight"] or ["--request"])
             return 1;
         }
     }
-    var line = EntryPoint.ReadBounded(Console.In);
+    Console.InputEncoding = new UTF8Encoding(false);
+    Console.OutputEncoding = new UTF8Encoding(false);
     var key = Environment.GetEnvironmentVariable("AGENT_CALL_SOURCE_KEY");
-    var result = line is null ? new Reply("blocked") :
-        EntryPoint.Handle(line, key, config.Load, config.Ledger,
-            cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
-            () => DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+    Func<Deployment> loadConfig = config.Load;
+    var ledgerPath = config.Ledger;
+    Reply Request(string payload) => EntryPoint.Handle(payload, key, loadConfig, ledgerPath,
+        cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
+        () => DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+    if (args is ["--mcp"])
+    {
+        var mcp = new McpEndpoint(Request);
+        while (Console.In.Peek() != -1)
+        {
+            var frame = EntryPoint.ReadBounded(Console.In);
+            if (frame is null) return 1;
+            var response = mcp.Receive(frame);
+            if (response is null) continue;
+            Console.WriteLine(response);
+            Console.Out.Flush();
+        }
+        return 0;
+    }
+    var line = EntryPoint.ReadBounded(Console.In);
+    var result = line is null ? new Reply("blocked") : Request(line);
     Console.WriteLine(EntryPoint.Format(result));
     return result.Status is "submitted" or "answered" or "declined" or "no_answer" ? 0 : 1;
 }
@@ -197,6 +216,31 @@ internal static class Acceptance
             Expect("entry status authenticates source", Run(apiStatus, otherKey), "not_found");
             Expect("entry status gives owned result", Run(apiStatus, key), "submitted");
             Expect("entry replay made exactly one submit", authFake.Invocations, 1);
+
+            var mcpCalls = 0;
+            var mcp = new McpEndpoint(raw =>
+            {
+                mcpCalls++;
+                return new(Run(raw, key));
+            });
+            string Frame(string method, object? parameters = null, int id = 42) =>
+                JsonSerializer.Serialize(new { jsonrpc = "2.0", id, method, @params = parameters });
+            var tool = new { name = "call_me", arguments = new { request_id = apiId,
+                expires_at = expiry, reason_code = "build_complete" } };
+            Expect("MCP blocks calls before initialization", mcp.Receive(Frame("tools/call", tool))!.Contains("-32002"), true);
+            Expect("MCP initialize negotiates supported version", mcp.Receive(Frame("initialize",
+                new { protocolVersion = "2025-06-18" }))!.Contains("2025-06-18"), true);
+            Expect("MCP waits for initialized notification", mcp.Receive(Frame("tools/call", tool))!.Contains("-32002"), true);
+            Expect("MCP does not reply to notification", mcp.Receive("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}") is null, true);
+            Expect("MCP lists known tools", mcp.Receive(Frame("tools/list"))!.Contains("call_status"), true);
+            Expect("MCP tool call reaches real request parser", mcp.Receive(Frame("tools/call", tool))!.Contains("submitted"), true);
+            Expect("MCP no duplicate call on replay", authFake.Invocations, 1);
+            Expect("MCP exactly one request reached policy", mcpCalls, 1);
+            Expect("MCP rejects arbitrary destinations", mcp.Receive(Frame("tools/call",
+                new { name = "call_me", arguments = new { request_id = apiId, target = "all" } }))!.Contains("-32602"), true);
+            Expect("MCP rejected extras don't reach policy", mcpCalls, 1);
+            var asNotification = JsonSerializer.Serialize(new { jsonrpc = "2.0", method = "tools/call", @params = tool });
+            Expect("MCP tool notification is never sent", mcp.Receive(asNotification) is null && mcpCalls == 1, true);
 
             // Explicitly bind IPv4 loopback only, no persistent service.
             var listener = new TcpListener(IPAddress.Loopback, 0);

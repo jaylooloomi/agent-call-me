@@ -23,7 +23,7 @@ The deployment JSON contract uses these fields:
 | `ring_token` | existing bridge's ring-only credential; not its admin/API token |
 | `quiet_start`, `quiet_end` | both omitted, or both 24-hour `HH:mm` times in Windows local timezone |
 
-Use a different randomly generated secret for each authorized adapter; use the SHA-256 of the UTF-8 secret in JSON. The adapter supplies only its own raw secret to its child process via process-local `AGENT_CALL_SOURCE_KEY`. Raw keys are not logged or stored by the gateway. Callers with the same Windows security principal can read that principal's protected deployment files: this is a single-owner local design, not an isolation boundary against a compromised Windows account. Do not hand full desktop identity to an untrusted remote agent. Native Codex/Claude MCP registration and a restricted Dot launcher are not set up by this branch. An approved connector can wrap the documented one-shot CLI.
+Use a different randomly generated secret for each authorized adapter; use the SHA-256 of the UTF-8 secret in JSON. The adapter supplies only its own raw secret to its child process via process-local `AGENT_CALL_SOURCE_KEY`. Raw keys are not logged or stored by the gateway. Callers with the same Windows security principal can read that principal's protected deployment files: this is a single-owner local design, not an isolation boundary against a compromised Windows account. Do not hand full desktop identity to an untrusted remote agent. The native-style STDIO endpoint is present, but did not alter installed Codex or Claude settings. A restricted Dot launcher is not set up by this branch; an approved connector can wrap the documented one-shot CLI.
 
 ```powershell
 dotnet run --project gateway/AgentCall.Simulator -- --preflight
@@ -42,3 +42,9 @@ With the phone locked and the owner expecting a call, the authorized local launc
 Check `{"operation":"status","request_id":"<same request GUID>"}` using the same authenticated source. Never use a new ID to retry an ambiguous outcome. Same ID and identical payload returns the prior result without contacting Hermes; altered payload conflicts. Global cooldown is 60 seconds and per-source cooldown 5 minutes. A saved reservation without a conclusive result is `delivery_unknown`. Transport may return `answered`, `no_answer`, or `declined`, but none proves lock-screen display; compare the request timestamp to the owner's report. Answer and working audio are separate.
 
 The ledger is bounded, file-locked and fails closed on invalid state; the acceptance simulates an interrupted dispatch by retaining a reservation and does not prove AC-loss recovery. To remove the candidate, stop invoking it and disable its source permissions; do not delete pending ledger entries or change the original Hermes service while any outcome is uncertain.
+
+## Local MCP adapter (Codex / Claude Code)
+
+Use the full path to the prebuilt .NET executable as the command with sole argument `--mcp` in a trusted client launcher; give each client its own process-local key. This implementation advertises [MCP 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle) with `call_me` and `call_status`. It uses UTF-8, newline-framed JSON-RPC and no listener of its own. The launcher's UI should require an explicit owner decision for a real test call. Startup and tool calls are verified with a synthetic protocol harness, not live installations of Codex / Claude Code. Do not place real keys in version control or broad environment profiles.
+
+See the [Windows broker release gate](../docs/agent-call-design/windows-broker-release-gate.md) before allowing unattended client access.
