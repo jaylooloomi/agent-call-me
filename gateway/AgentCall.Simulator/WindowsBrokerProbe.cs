@@ -18,7 +18,7 @@ internal static class WindowsBrokerProbe
         {
             var expected = new SecurityIdentifier(expectedSid);
             using var self = WindowsIdentity.GetCurrent();
-            if (!expected.IsAccountSid() || expected.Value != expectedSid || expected.Equals(self.User))
+            if (!expected.IsAccountSid() || expected.Value != expectedSid || self.User is not SecurityIdentifier user || expected.Equals(user))
                 throw new InvalidDataException();
             using var pipe = new NamedPipeClientStream(".", WindowsBrokerService.Pipe,
                 PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
