@@ -146,8 +146,10 @@ exit 0
 
     function Start-PipeProbe {
         param([pscredential]$Credential, [string]$Sid, [string]$Role)
+        $argsList = @(('"' + $testAssembly + '"'), '--broker-cross-sid-fixture', $pipe, $Role, $Sid,
+            $clientSid, ('"' + $vault + '"'))
         Start-Process -Credential $Credential -FilePath $dotnet -WorkingDirectory $root `
-            -ArgumentList @('"' + $testAssembly + '"', '--broker-cross-sid-fixture', $pipe, $Role, $Sid, $clientSid, '"' + $vault + '"') `
+            -ArgumentList $argsList `
             -WindowStyle Hidden -PassThru
     }
     function Assert-Exited {
