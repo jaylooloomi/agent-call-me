@@ -107,8 +107,17 @@ exit 0
         param([pscredential]$Credential, [string]$Sid, [string]$Role)
         $start = Start-Process -Credential $Credential -FilePath $windowsPowerShell -WorkingDirectory $root `
             -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $probe, $vault, $Sid, $Role) `
-            -WindowStyle Hidden -PassThru -Wait
-        if ($start.ExitCode -ne 0) { throw "$Role fixture failed (exit $($start.ExitCode))." }
+            -WindowStyle Hidden -PassThru
+        try {
+            if (-not $start.WaitForExit(20000)) {
+                $start.Kill()
+                $start.WaitForExit()
+                throw "$Role fixture child exceeded 20 seconds."
+            }
+            if ($start.ExitCode -ne 0) { throw "$Role fixture failed (exit $($start.ExitCode))." }
+        } finally {
+            $start.Dispose()
+        }
     }
     Run-Fixture $broker.Credential $broker.Sid 'broker'
     Run-Fixture $client.Credential $client.Sid 'client'
