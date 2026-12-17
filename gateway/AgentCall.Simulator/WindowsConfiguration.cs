@@ -25,13 +25,13 @@ internal sealed class WindowsConfiguration
         return EntryPoint.ParseConfig(reader.ReadToEnd());
     }
 
-    private static void VerifyAttributes(FileSystemInfo item)
+    internal static void VerifyAttributes(FileSystemInfo item)
     {
         if (!item.Exists || (item.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException();
     }
 
-    private static void VerifyAcl(FileSystemSecurity acl)
+    internal static void VerifyAcl(FileSystemSecurity acl)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var sid = identity.User ?? throw new InvalidDataException();
