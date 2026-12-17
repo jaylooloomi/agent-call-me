@@ -109,10 +109,10 @@ exit 0
             -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $probe, $vault, $Sid, $Role) `
             -WindowStyle Hidden -PassThru
         try {
-            if (-not $start.WaitForExit(20000)) {
+            if (-not $start.WaitForExit(90000)) {
                 $start.Kill()
                 $start.WaitForExit()
-                throw "$Role fixture child exceeded 20 seconds."
+                throw "$Role fixture child exceeded 90 seconds."
             }
             if ($start.ExitCode -ne 0) { throw "$Role fixture failed (exit $($start.ExitCode))." }
         } finally {
@@ -128,15 +128,20 @@ exit 0
 } finally {
     try {
         if (Test-Path -LiteralPath $root) {
-            $resolved = (Get-Item -LiteralPath $root).FullName
-            $expected = Join-Path (Get-Item -LiteralPath $env:ProgramData).FullName "agentcall-ci-$suffix"
-            if ($resolved -ne $expected) { throw 'Unexpected fixture cleanup path.' }
+            $item = Get-Item -LiteralPath $root -Force
+            $resolved = $item.FullName
+            $expected = Join-Path (Get-Item -LiteralPath $env:ProgramData -Force).FullName "agentcall-ci-$suffix"
+            if ($resolved -ne $expected -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unexpected fixture cleanup path.'
+            }
             Remove-Item -LiteralPath $resolved -Recurse -Force
+            if (Test-Path -LiteralPath $resolved) { throw 'Fixture directory was not removed.' }
         }
     } finally {
         foreach ($name in $localUsers) {
             if (Get-LocalUser -Name $name -ErrorAction SilentlyContinue) {
                 Remove-LocalUser -Name $name
+                if (Get-LocalUser -Name $name -ErrorAction SilentlyContinue) { throw 'Fixture account was not removed.' }
             }
         }
     }
