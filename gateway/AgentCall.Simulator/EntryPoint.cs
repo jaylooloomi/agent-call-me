@@ -26,16 +26,33 @@ internal static class EntryPoint
     internal static Reply Handle(string raw, string? key, Func<Deployment> load, string ledger,
         Func<Deployment, ICallTransport> transport, Func<DateTimeOffset> clock, TimeZoneInfo localZone)
     {
-        if (raw.Length > 4096 || key is null || key.Length is < 32 or > 256) return new("blocked");
+        if (key is null || key.Length is < 32 or > 256) return new("blocked");
+        return HandleCore(raw, config => Authenticate(config, key), load, ledger, transport, clock, localZone);
+    }
+
+    // A verified OS pipe peer supplies the identity out of band; the JSON cannot choose it.
+    internal static Reply HandlePeer(string raw, string peer, Func<Deployment> load, string ledger,
+        Func<Deployment, ICallTransport> transport, Func<DateTimeOffset> clock, TimeZoneInfo localZone)
+    {
+        if (!SourceIds.Contains(peer)) return new("blocked");
+        return HandleCore(raw, config => config.Sources.TryGetValue(peer, out var settings) && settings.Enabled
+            ? peer : null, load, ledger, transport, clock, localZone);
+    }
+
+    private static Reply HandleCore(string raw, Func<Deployment, string?> authenticate,
+        Func<Deployment> load, string ledger, Func<Deployment, ICallTransport> transport,
+        Func<DateTimeOffset> clock, TimeZoneInfo localZone)
+    {
+        if (raw.Length > 4096) return new("blocked");
         try
         {
             var request = JsonSerializer.Deserialize<WireRequest>(raw, Wire);
             if (request is null || request.RequestId == Guid.Empty) return new("blocked");
             var initial = load();
-            var source = Authenticate(initial, key);
+            var source = authenticate(initial);
             if (source is null) return new("blocked");
             var adapter = new DeferredTransport(transport, initial);
-            var gateway = new Gateway(ledger, () => ToPolicy(load(), key, source, initial, localZone), adapter, clock);
+            var gateway = new Gateway(ledger, () => ToPolicy(load(), authenticate, source, initial, localZone), adapter, clock);
             return request.Operation switch
             {
                 "status" when request.ReasonCode is null && request.ExpiresAt is null =>
@@ -104,11 +121,11 @@ internal static class EntryPoint
         return match;
     }
 
-    private static Policy ToPolicy(Deployment current, string key, string source, Deployment original, TimeZoneInfo localZone)
+    private static Policy ToPolicy(Deployment current, Func<Deployment, string?> authenticate, string source, Deployment original, TimeZoneInfo localZone)
     {
         bool sameTransport = original.DeviceId == current.DeviceId && original.RingToken == current.RingToken &&
             original.BridgePort == current.BridgePort;
-        return new Policy(sameTransport && Authenticate(current, key) == source ? new HashSet<string> { source } :
+        return new Policy(sameTransport && authenticate(current) == source ? new HashSet<string> { source } :
             new HashSet<string>(), current.Paused, ParseQuiet(current.QuietStart), ParseQuiet(current.QuietEnd), localZone,
             TimeSpan.FromSeconds(60), TimeSpan.FromMinutes(5));
     }
