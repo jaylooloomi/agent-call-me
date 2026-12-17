@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $IsWindows) { throw 'Windows is required.' }
 $caller = [Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not [Security.Principal.WindowsPrincipal]::new($caller).IsInRole('Administrator')) {
+if (-not [Security.Principal.WindowsPrincipal]::new($caller).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'An authorized Administrator session is required.'
 }
 $broker = [Security.Principal.SecurityIdentifier]::new($BrokerSid)
