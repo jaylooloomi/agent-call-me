@@ -200,24 +200,24 @@ exit 0
         Invoke-Acl @($deploymentRoot, '/grant:r', "*${brokerSid}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
         Invoke-Acl @($deploymentRoot, '/inheritance:r')
 
-        $identityDoc = @{broker_sid=$brokerSid; clients=@{dot=$clientSid}} | ConvertTo-Json -Compress
-        $deploymentDoc = @{
-            paused=$true
-            sources=@{dot=@{key_sha256=('a'*64); enabled=$true}}
-            bridge_port=18765
-            device_id='synthetic-iphone'
-            ring_token='fixture-not-a-live-credential'
-        } | ConvertTo-Json -Compress -Depth 6
-        $identityFile = Join-Path $deploymentRoot 'broker-identity.json'
-        $deploymentFile = Join-Path $deploymentRoot 'deployment.json'
-        Set-Content -LiteralPath $identityFile -Value $identityDoc
-        Set-Content -LiteralPath $deploymentFile -Value $deploymentDoc
-        foreach ($file in @($identityFile,$deploymentFile)) {
-            Invoke-Acl @($file, '/grant:r', "*${brokerSid}:F", '*S-1-5-18:F', '*S-1-5-32-544:F')
-            Invoke-Acl @($file, '/inheritance:r')
-            Invoke-Acl @($file, '/setowner', "*$brokerSid")
-        }
         Invoke-Acl @($deploymentRoot, '/setowner', "*$brokerSid")
+        $initializer = Join-Path $PSScriptRoot 'Initialize-WindowsBrokerPaused.ps1'
+        $fixtureCredential = ConvertTo-SecureString 'fixture-not-a-live-credential' -AsPlainText -Force
+        $init = @{ BrokerSid=$brokerSid; DotSid=$clientSid; PairedDevice='synthetic-iphone'; BridgeCredential=$fixtureCredential }
+        if ((& $initializer @init) -ne 'broker_paused_configuration_created') {
+            throw 'Protected paused configuration was not created.'
+        }
+        if ((& $initializer @init) -ne 'broker_paused_configuration_unchanged') {
+            throw 'Repeated paused setup was not idempotent.'
+        }
+        $wrongClient = $init.Clone()
+        $wrongClient.DotSid = $otherSid
+        $refused = $false
+        try { & $initializer @wrongClient | Out-Null }
+        catch { $refused = $_.Exception.Message -like 'Existing broker configuration does not match*' }
+        if (-not $refused) { throw 'Initializer did not refuse mismatched settings.' }
+        'PASS: protected paused provisioning is idempotent and refuses a changed client'
+
 
         $deployed = Start-Process -Credential $broker.Credential -FilePath $dotnet -WorkingDirectory $root `
             -ArgumentList @(('"' + $testAssembly + '"'), '--broker-serve') -WindowStyle Hidden -PassThru
