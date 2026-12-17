@@ -5,6 +5,11 @@ using System.Text;
 using System.Security.Cryptography;
 using AgentCall;
 
+if (args is ["--broker-cross-sid-fixture", var pipe, var role, var expectedSid, var authorizedSid, var scratch])
+{
+    if (!OperatingSystem.IsWindows()) return 2;
+    return CrossSidBrokerFixture.Run(pipe, role, expectedSid, authorizedSid, scratch);
+}
 if (args is ["--broker-self-test"])
 {
     if (!OperatingSystem.IsWindows()) return 2;
