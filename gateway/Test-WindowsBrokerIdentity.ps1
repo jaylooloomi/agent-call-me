@@ -38,6 +38,7 @@ function New-FixtureAccount {
 $suffix = [guid]::NewGuid().ToString('N').Substring(0, 10)
 $brokerName = "acb$suffix"
 $clientName = "acc$suffix"
+$otherName = "acx$suffix"
 $root = Join-Path $env:ProgramData "agentcall-ci-$suffix"
 $vault = Join-Path $root 'vault'
 $probe = Join-Path $root 'probe.ps1'
@@ -47,17 +48,21 @@ try {
     $broker = New-FixtureAccount $brokerName
     $localUsers.Add($clientName)
     $client = New-FixtureAccount $clientName
-    if ($broker.Sid -eq $client.Sid -or $broker.Sid -eq $identity.User.Value -or $client.Sid -eq $identity.User.Value) {
+    $localUsers.Add($otherName)
+    $other = New-FixtureAccount $otherName
+    $distinct = @($identity.User.Value, $broker.Sid, $client.Sid, $other.Sid) | Sort-Object -Unique
+    if ($distinct.Count -ne 4) {
         throw 'Fixture requires distinct OS security principals.'
     }
 
     $identitySid = $identity.User.Value
     $brokerSid = $broker.Sid
     $clientSid = $client.Sid
+    $otherSid = $other.Sid
     New-Item -ItemType Directory -Path $root | Out-Null
     # Parent is traversable and the probe is readable by both fixture accounts;
     # no client write rights here, and no path under the runner's private user profile.
-    Invoke-Acl @($root, '/grant:r', "*${brokerSid}:(OI)(CI)(RX)", "*${clientSid}:(OI)(CI)(RX)")
+    Invoke-Acl @($root, '/grant:r', "*${brokerSid}:(OI)(CI)(RX)", "*${clientSid}:(OI)(CI)(RX)", "*${otherSid}:(OI)(CI)(RX)")
     Invoke-Acl @($root, '/grant:r', "*${identitySid}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
     Invoke-Acl @($root, '/inheritance:r')
 
@@ -125,6 +130,60 @@ exit 0
         throw 'Unprivileged client changed the broker ledger.'
     }
     'PASS: distinct non-admin broker can use its config and ledger; distinct client cannot read either or write ledger'
+
+    # Use only the already-built synthetic executable; copying does not install anything.
+    $assembly = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'AgentCall.Simulator\bin\Debug') `
+        -Filter 'AgentCall.Simulator.dll' -File -Recurse | Select-Object -First 1
+    if (-not $assembly) { throw 'Build the synthetic simulator before the identity fixture.' }
+    $binaryRoot = Join-Path $root 'test-app'
+    New-Item -ItemType Directory -Path $binaryRoot | Out-Null
+    Get-ChildItem -LiteralPath $assembly.Directory.FullName -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $binaryRoot
+    }
+    $testAssembly = Join-Path $binaryRoot $assembly.Name
+    $dotnet = (Get-Command dotnet -CommandType Application).Source
+    $pipe = 'agent-call-crosssid-fixture-' + [guid]::NewGuid().ToString('N')
+
+    function Start-PipeProbe {
+        param([pscredential]$Credential, [string]$Sid, [string]$Role)
+        Start-Process -Credential $Credential -FilePath $dotnet -WorkingDirectory $root `
+            -ArgumentList @('"' + $testAssembly + '"', '--broker-cross-sid-fixture', $pipe, $Role, $Sid, $clientSid, '"' + $vault + '"') `
+            -WindowStyle Hidden -PassThru
+    }
+    function Assert-Exited {
+        param([Diagnostics.Process]$Process, [string]$Role)
+        if (-not $Process.WaitForExit(90000)) { throw "Cross-SID $Role process timed out." }
+        if ($Process.ExitCode -ne 0) { throw "Cross-SID $Role process failed (exit $($Process.ExitCode))." }
+    }
+
+    $pipeProcesses = [Collections.Generic.List[Diagnostics.Process]]::new()
+    try {
+        $server = Start-PipeProbe $broker.Credential $brokerSid 'server'
+        $pipeProcesses.Add($server)
+        $ready = Join-Path $vault 'cross-sid-ready'
+        $deadline = [datetime]::UtcNow.AddSeconds(90)
+        while (-not (Test-Path -LiteralPath $ready)) {
+            if ($server.HasExited) { throw "Cross-SID server exited before READY (exit $($server.ExitCode))." }
+            if ([datetime]::UtcNow -ge $deadline) { throw 'Cross-SID server did not become ready.' }
+            Start-Sleep -Milliseconds 250
+        }
+        $denied = Start-PipeProbe $other.Credential $otherSid 'deny'
+        $pipeProcesses.Add($denied)
+        Assert-Exited $denied 'unauthorized client'
+        if (Test-Path -LiteralPath (Join-Path $vault 'cross-sid-ledger.json')) {
+            throw 'Denied client reached the synthetic dispatcher.'
+        }
+        $allowed = Start-PipeProbe $client.Credential $clientSid 'allow'
+        $pipeProcesses.Add($allowed)
+        Assert-Exited $allowed 'authorized client'
+        Assert-Exited $server 'server'
+        'PASS: cross-SID pipe refuses unauthorized peer at OS connect; authorized call/status/replay caused one synthetic dispatch'
+    } finally {
+        foreach ($process in $pipeProcesses) {
+            if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+            $process.Dispose()
+        }
+    }
 } finally {
     try {
         if (Test-Path -LiteralPath $root) {
