@@ -186,6 +186,72 @@ exit 0
             $process.Dispose()
         }
     }
+
+    # Actual production binary and fixed pipe, but STATUS ONLY on a paused synthetic deployment.
+    # The startup command itself never submits, and this test does not run Hermes or use a call endpoint.
+    $deploymentRoot = Join-Path $env:ProgramData 'AgentCallGateway'
+    if (Test-Path -LiteralPath $deploymentRoot) { throw 'Refusing to touch an existing broker deployment.' }
+    $ownedDeployment = $false
+    $deployed = $null
+    $probes = [Collections.Generic.List[Diagnostics.Process]]::new()
+    try {
+        New-Item -ItemType Directory -Path $deploymentRoot | Out-Null
+        $ownedDeployment = $true
+        Invoke-Acl @($deploymentRoot, '/grant:r', "*${brokerSid}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+        Invoke-Acl @($deploymentRoot, '/inheritance:r')
+
+        $identityDoc = @{broker_sid=$brokerSid; clients=@{dot=$clientSid}} | ConvertTo-Json -Compress
+        $deploymentDoc = @{
+            paused=$true
+            sources=@{dot=@{key_sha256=('a'*64); enabled=$true}}
+            bridge_port=18765
+            device_id='synthetic-iphone'
+            ring_token='fixture-not-a-live-credential'
+        } | ConvertTo-Json -Compress -Depth 6
+        $identityFile = Join-Path $deploymentRoot 'broker-identity.json'
+        $deploymentFile = Join-Path $deploymentRoot 'deployment.json'
+        Set-Content -LiteralPath $identityFile -Value $identityDoc
+        Set-Content -LiteralPath $deploymentFile -Value $deploymentDoc
+        foreach ($file in @($identityFile,$deploymentFile)) {
+            Invoke-Acl @($file, '/grant:r', "*${brokerSid}:F", '*S-1-5-18:F', '*S-1-5-32-544:F')
+            Invoke-Acl @($file, '/inheritance:r')
+            Invoke-Acl @($file, '/setowner', "*$brokerSid")
+        }
+        Invoke-Acl @($deploymentRoot, '/setowner', "*$brokerSid")
+
+        $deployed = Start-Process -Credential $broker.Credential -FilePath $dotnet -WorkingDirectory $root `
+            -ArgumentList @(('"' + $testAssembly + '"'), '--broker-serve') -WindowStyle Hidden -PassThru
+        foreach ($ownerToTry in @($brokerSid, $otherSid)) {
+            $probeProcess = Start-Process -Credential $client.Credential -FilePath $dotnet -WorkingDirectory $root `
+                -ArgumentList @(('"' + $testAssembly + '"'), '--broker-probe', $ownerToTry) -WindowStyle Hidden -PassThru
+            $probes.Add($probeProcess)
+            if (-not $probeProcess.WaitForExit(90000)) { throw 'Protected production status probe timed out.' }
+            $expectedCode = if ($ownerToTry -eq $brokerSid) { 0 } else { 1 }
+            if ($probeProcess.ExitCode -ne $expectedCode) {
+                $serverState = if ($deployed.HasExited) { "exit $($deployed.ExitCode)" } else { 'running' }
+                throw "Unexpected status-only probe exit $($probeProcess.ExitCode), expected $expectedCode; broker $serverState."
+            }
+        }
+        'PASS: real broker starts paused; authorized client verifies pinned pipe owner and STATUS only; wrong owner denied'
+    } finally {
+        foreach ($probeProcess in $probes) {
+            if (-not $probeProcess.HasExited) { $probeProcess.Kill(); $probeProcess.WaitForExit() }
+            $probeProcess.Dispose()
+        }
+        if ($deployed) {
+            if (-not $deployed.HasExited) { $deployed.Kill(); $deployed.WaitForExit() }
+            $deployed.Dispose()
+        }
+        if ($ownedDeployment) {
+            $item = Get-Item -LiteralPath $deploymentRoot -Force
+            $expected = Join-Path (Get-Item -LiteralPath $env:ProgramData -Force).FullName 'AgentCallGateway'
+            if ($item.FullName -ne $expected -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unexpected production-fixture cleanup path.'
+            }
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+            if (Test-Path -LiteralPath $deploymentRoot) { throw 'Paused production fixture was not removed.' }
+        }
+    }
 } finally {
     try {
         if (Test-Path -LiteralPath $root) {
