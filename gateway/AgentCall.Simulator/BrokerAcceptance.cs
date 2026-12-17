@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text.Json;
@@ -24,24 +25,40 @@ internal static class BrokerAcceptance
         {
             using var broker = new WindowsPipeBroker(name, new Dictionary<SecurityIdentifier, string> { [target] = "dot" });
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var fake = new FakeTransport(TransportResult.Submitted);
+            const string targetDevice = "synthetic-iphone";
+            const string fixtureToken = "fixture-not-a-live-credential";
+            const int injectedLoopbackPort = 11111;
+            var calls = 0;
             var now = new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.Zero);
-            var policy = new Policy(new HashSet<string> { "dot" }, false, null, null,
-                TimeZoneInfo.Utc, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(60));
-            var gateway = new Gateway(Path.Combine(dir.FullName, "ledger.json"), () => policy, fake, () => now);
+            var deployment = new Deployment(false, new() { ["dot"] = new(new string('a', 64), true) },
+                injectedLoopbackPort, targetDevice, fixtureToken, null, null);
+            var ledger = Path.Combine(dir.FullName, "ledger.json");
 
-            string Dispatch(string source, string payload)
+            string Dispatch(string source, string payload) => EntryPoint.Format(
+                EntryPoint.HandlePeer(payload, source, () => deployment, ledger,
+                    cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken, new FixtureUpstream(Check)),
+                    () => now, TimeZoneInfo.Utc));
+
+            HttpResponseMessage Check(HttpRequestMessage request)
             {
-                if (!Guid.TryParse(payload, out var id) || id == Guid.Empty)
-                    return EntryPoint.Format(new("blocked"));
-                return EntryPoint.Format(gateway.Call(new(source), new(id, "build_complete", now.AddMinutes(1))));
+                if (request.Method != HttpMethod.Post ||
+                    request.RequestUri != new Uri($"http://127.0.0.1:{injectedLoopbackPort}/v1/calls") ||
+                    request.Headers.Authorization?.Scheme != "Bearer" ||
+                    request.Headers.Authorization?.Parameter != fixtureToken)
+                    throw new InvalidOperationException("Fixture saw an unexpected outbound route.");
+                using var body = JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                if (body.RootElement.GetProperty("device").GetString() != targetDevice ||
+                    body.RootElement.EnumerateObject().Count() != 3)
+                    throw new InvalidOperationException("Fixture transport did not enforce its fixed recipient/body.");
+                calls++;
+                return new(HttpStatusCode.BadGateway); // Ambiguous upstream receipt: never retry this ID.
             }
 
             Console.WriteLine("READY");
             Console.Out.Flush();
-            for (int i = 0; i < (blockPeer ? 1 : 4); i++)
+            for (int i = 0; i < (blockPeer ? 1 : 10); i++)
                 broker.ServeOne(Dispatch, deadline.Token).GetAwaiter().GetResult();
-            Console.WriteLine(fake.Invocations);
+            Console.WriteLine(calls);
             return 0;
         }
         finally { dir.Delete(recursive: true); }
@@ -50,7 +67,10 @@ internal static class BrokerAcceptance
     internal static void Verify()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var requestId = Guid.NewGuid().ToString("D");
+        var requestId = Guid.NewGuid();
+        var expiry = new DateTimeOffset(2026, 1, 1, 23, 31, 0, TimeSpan.Zero);
+        string Call(string operation = "call_me", string reason = "build_complete", Guid? id = null) =>
+            JsonSerializer.Serialize(new { operation, request_id = id ?? requestId, reason_code = reason, expires_at = expiry });
         void Run(bool deny)
         {
             var name = Probe + Guid.NewGuid().ToString("N");
@@ -93,25 +113,40 @@ internal static class BrokerAcceptance
                     Console.WriteLine("PASS named pipe cancels stalled frame");
                 }
 
-                string Request()
+                string Request(string payload)
                 {
                     using var pipe = Connect();
-                    PipeFrame.Write(pipe, requestId, deadline.Token).GetAwaiter().GetResult();
+                    PipeFrame.Write(pipe, payload, deadline.Token).GetAwaiter().GetResult();
                     var output = PipeFrame.Read(pipe, deadline.Token).GetAwaiter().GetResult();
                     pipe.WriteByte(1);
                     using var json = JsonDocument.Parse(output);
                     return json.RootElement.GetProperty("status").GetString()!;
                 }
 
-                var expected = deny ? "blocked" : "submitted";
-                if (Request() != expected || (!deny && Request() != expected))
-                    throw new InvalidOperationException("Unexpected synthetic broker result.");
+                void Expect(string payload, string expected)
+                {
+                    if (Request(payload) != expected)
+                        throw new InvalidOperationException("Unexpected narrow broker result; expected " + expected);
+                }
+
+                if (deny) Expect(Call(), "blocked");
+                else
+                {
+                    Expect(Call(operation: "phone_query"), "blocked");
+                    Expect(Call()[..^1] + ",\"device\":\"another-iphone\"}", "unavailable");
+                    Expect("{not-json}", "unavailable");
+                    Expect(Call(id: Guid.Empty), "blocked");
+                    Expect(Call(), "delivery_unknown");
+                    Expect(Call(), "delivery_unknown");
+                    Expect(JsonSerializer.Serialize(new { operation = "status", request_id = requestId }), "delivery_unknown");
+                    Expect(Call(reason: "review_needed"), "conflict");
+                }
                 if (Read() != (deny ? "0" : "1"))
                     throw new InvalidOperationException("Broker dispatched a blocked or repeated operation.");
                 child.WaitForExitAsync(deadline.Token).GetAwaiter().GetResult();
                 if (child.ExitCode != 0) throw new InvalidOperationException("Broker fixture returned failure.");
                 Console.WriteLine(deny ? "PASS peer SID excluded: blocked and zero dispatch" :
-                    "PASS cross-process authenticated pipe replay: exactly one fake dispatch");
+                    "PASS cross-process fixed recipient, denied invalid operations/requests and ambiguous outcome never redialed");
 
                 NamedPipeClientStream Connect()
                 {
@@ -136,6 +171,13 @@ internal static class BrokerAcceptance
         }
         Run(deny: false);
         Run(deny: true);
+    }
+
+    // This handler never opens a socket; it verifies the exact loopback HTTP request.
+    private sealed class FixtureUpstream(Func<HttpRequestMessage, HttpResponseMessage> handle) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(handle(request));
     }
 
     private static void ExpectClosed(Stream stream, CancellationToken token)
