@@ -10,7 +10,7 @@ internal static class CrossSidBrokerFixture
 {
     private const string Prefix = "agent-call-crosssid-fixture-";
 
-    internal static int Run(string pipe, string role, string expectedSid, string authorizedSid, string scratch)
+    internal static int Run(string pipe, string role, string expectedSid, string authorizedSid, string scratch, string brokerSid)
     {
         if (!pipe.StartsWith(Prefix, StringComparison.Ordinal) ||
             !Guid.TryParseExact(pipe.AsSpan(Prefix.Length), "N", out _)) return 2;
@@ -54,18 +54,8 @@ internal static class CrossSidBrokerFixture
         if (role != "allow" || authorized.Value != expectedSid) return 8;
         var id = Guid.NewGuid();
         var expiresAt = new DateTimeOffset(2026, 1, 1, 23, 31, 0, TimeSpan.Zero);
-        var call = JsonSerializer.Serialize(new { operation = "call_me", request_id = id, reason_code = "build_complete", expires_at = expiresAt });
-        var status = JsonSerializer.Serialize(new { operation = "status", request_id = id });
-        foreach (var payload in new[] { call, status, call })
-        {
-            using var client = Connect(pipe);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            PipeFrame.Write(client, payload, deadline.Token).GetAwaiter().GetResult();
-            var response = PipeFrame.Read(client, deadline.Token).GetAwaiter().GetResult();
-            client.WriteByte(1);
-            using var json = JsonDocument.Parse(response);
-            if (json.RootElement.GetProperty("status").GetString() != "delivery_unknown") return 9;
-        }
+        foreach (var expiry in new DateTimeOffset?[] { expiresAt, null, expiresAt })
+            if (WindowsBrokerProbe.Exchange(brokerSid, pipe, id, expiry) != "delivery_unknown") return 9;
         return 0;
     }
 
