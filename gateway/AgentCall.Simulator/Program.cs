@@ -16,12 +16,17 @@ if (args is ["--broker-fixture", var name, "allow" or "deny"])
     if (!OperatingSystem.IsWindows()) return 2;
     return BrokerAcceptance.RunFixture(name, args[2] == "deny");
 }
-if (args is ["--preflight"] or ["--request"] or ["--mcp"])
+// Do not hand the bridge credential to a directly launched Agent MCP process.
+if (args is ["--mcp"])
+{
+    Console.Error.WriteLine("Shared Agent Call requires an independently provisioned Windows broker. Direct MCP calling is disabled.");
+    return 1;
+}
+if (args is ["--preflight"] or ["--request"])
 {
     if (!OperatingSystem.IsWindows())
     {
-        if (args is ["--mcp"]) Console.Error.WriteLine("Agent Call requires a protected Windows deployment.");
-        else Console.WriteLine(EntryPoint.Format(new("unavailable")));
+        Console.WriteLine(EntryPoint.Format(new("unavailable")));
         return 1;
     }
     var config = new WindowsConfiguration();
@@ -47,20 +52,6 @@ if (args is ["--preflight"] or ["--request"] or ["--mcp"])
     Reply Request(string payload) => EntryPoint.Handle(payload, key, loadConfig, ledgerPath,
         cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
         () => DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-    if (args is ["--mcp"])
-    {
-        var mcp = new McpEndpoint(Request);
-        while (Console.In.Peek() != -1)
-        {
-            var frame = EntryPoint.ReadBounded(Console.In);
-            if (frame is null) return 1;
-            var response = mcp.Receive(frame);
-            if (response is null) continue;
-            Console.WriteLine(response);
-            Console.Out.Flush();
-        }
-        return 0;
-    }
     var line = EntryPoint.ReadBounded(Console.In);
     var result = line is null ? new Reply("blocked") : Request(line);
     Console.WriteLine(EntryPoint.Format(result));
