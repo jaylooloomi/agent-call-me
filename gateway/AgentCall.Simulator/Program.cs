@@ -5,10 +5,10 @@ using System.Text;
 using System.Security.Cryptography;
 using AgentCall;
 
-if (args is ["--broker-cross-sid-fixture", var pipe, var role, var expectedSid, var authorizedSid, var scratch])
+if (args is ["--broker-cross-sid-fixture", var pipe, var role, var expectedSid, var authorizedSid, var scratch, var fixtureOwnerSid])
 {
     if (!OperatingSystem.IsWindows()) return 2;
-    return CrossSidBrokerFixture.Run(pipe, role, expectedSid, authorizedSid, scratch);
+    return CrossSidBrokerFixture.Run(pipe, role, expectedSid, authorizedSid, scratch, fixtureOwnerSid);
 }
 if (args is ["--broker-self-test"])
 {
@@ -26,6 +26,10 @@ if (args is ["--broker-production-policy-self-test"])
     return OperatingSystem.IsWindows() ? WindowsBrokerService.PolicySelfTest() : 2;
 if (args is ["--broker-probe", var ownerSid])
     return OperatingSystem.IsWindows() ? WindowsBrokerProbe.Run(ownerSid) : 2;
+if (args is ["--broker-call-once", var callOwnerSid, "--confirm-expected-call"])
+    return OperatingSystem.IsWindows() ? WindowsBrokerProbe.CallOnce(callOwnerSid) : 2;
+if (args is ["--broker-call-status", var statusOwnerSid, var priorId])
+    return OperatingSystem.IsWindows() ? WindowsBrokerProbe.Status(statusOwnerSid, priorId) : 2;
 if (args is ["--broker-serve"])
     return OperatingSystem.IsWindows() ? WindowsBrokerService.Run() : 2;
 if (args is ["--mcp"])
