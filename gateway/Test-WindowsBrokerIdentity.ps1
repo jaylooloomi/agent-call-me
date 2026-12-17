@@ -106,7 +106,7 @@ exit 0
     function Run-Fixture {
         param([pscredential]$Credential, [string]$Sid, [string]$Role)
         $start = Start-Process -Credential $Credential -FilePath $windowsPowerShell -WorkingDirectory $root `
-            -ArgumentList @('-NoProfile', '-NonInteractive', ''-File', $probe, $vault, $Sid, $Role) `
+            -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $probe, $vault, $Sid, $Role) `
             -WindowStyle Hidden -PassThru -Wait
         if ($start.ExitCode -ne 0) { throw "$Role fixture failed (exit $($start.ExitCode))." }
     }
