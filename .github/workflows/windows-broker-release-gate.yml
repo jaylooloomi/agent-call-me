@@ -39,3 +39,6 @@ jobs:
       - name: Test readiness parser without a live bridge
         shell: pwsh
         run: ./gateway/Test-WindowsBridgeReadiness.ps1 -SelfTest
+      - name: Verify service identity separation using disposable Windows users
+        shell: pwsh
+        run: ./gateway/Test-WindowsBrokerIdentity.ps1
