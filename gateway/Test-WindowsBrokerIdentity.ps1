@@ -1,0 +1,130 @@
+# Synthetic-only broker/client ACL boundary fixture. Run only on hosted Windows CI.
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $IsWindows) {
+    throw 'This fixture is restricted to disposable GitHub-hosted Windows runners.'
+}
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'The disposable fixture requires a runner administrator.'
+}
+
+function Invoke-Acl {
+    param([Parameter(Mandatory)][string[]]$Options)
+    & "$env:SystemRoot\System32\icacls.exe" @Options | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Fixture ACL operation failed.' }
+}
+
+function New-FixtureAccount {
+    param([string]$Name)
+    # An ephemeral machine-local password, neither exported nor logged; no production credentials are used.
+    $secret = 'Ci9!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $password = ConvertTo-SecureString -String $secret -AsPlainText -Force
+    $local = New-LocalUser -Name $Name -Password $password -Description 'Ephemeral Agent Call CI fixture'
+    return @{
+        Sid = $local.SID.Value
+        Credential = [pscredential]::new("$env:COMPUTERNAME\$Name", $password)
+    }
+}
+
+$suffix = [guid]::NewGuid().ToString('N').Substring(0, 10)
+$brokerName = "acb$suffix"
+$clientName = "acc$suffix"
+$root = Join-Path $env:ProgramData "agentcall-ci-$suffix"
+$vault = Join-Path $root 'vault'
+$probe = Join-Path $root 'probe.ps1'
+$localUsers = [Collections.Generic.List[string]]::new()
+try {
+    $localUsers.Add($brokerName)
+    $broker = New-FixtureAccount $brokerName
+    $localUsers.Add($clientName)
+    $client = New-FixtureAccount $clientName
+    if ($broker.Sid -eq $client.Sid -or $broker.Sid -eq $identity.User.Value -or $client.Sid -eq $identity.User.Value) {
+        throw 'Fixture requires distinct OS security principals.'
+    }
+
+    $identitySid = $identity.User.Value
+    $brokerSid = $broker.Sid
+    $clientSid = $client.Sid
+    New-Item -ItemType Directory -Path $root | Out-Null
+    # Parent is traversable and the probe is readable by both fixture accounts;
+    # no client write rights here, and no path under the runner's private user profile.
+    Invoke-Acl @($root, '/grant:r', "*${brokerSid}:(OI)(CI)(RX)", "*${clientSid}:(OI)(CI)(RX)")
+    Invoke-Acl @($root, '/grant:r', "*${identitySid}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    Invoke-Acl @($root, '/inheritance:r')
+
+    New-Item -ItemType Directory -Path $vault | Out-Null
+    Invoke-Acl @($vault, '/grant:r', "*${brokerSid}:(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    Invoke-Acl @($vault, '/inheritance:r')
+    Set-Content -LiteralPath (Join-Path $vault 'deployment.json') -Value 'SYNTHETIC-CONFIG' -NoNewline
+    Set-Content -LiteralPath (Join-Path $vault 'ledger.json') -Value 'SYNTHETIC-LEDGER' -NoNewline
+    foreach ($leaf in @('deployment.json','ledger.json')) {
+        $file = Join-Path $vault $leaf
+        Invoke-Acl @($file, '/grant:r', "*${brokerSid}:F", '*S-1-5-18:F', '*S-1-5-32-544:F')
+        Invoke-Acl @($file, '/inheritance:r')
+        Invoke-Acl @($file, '/setowner', "*$brokerSid")
+    }
+    Invoke-Acl @($vault, '/setowner', "*$brokerSid")
+
+    @'
+param([string]$Vault, [string]$ExpectedSid, [ValidateSet('broker','client')][string]$Role)
+$ErrorActionPreference = 'Stop'
+if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $ExpectedSid) { exit 31 }
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 32 }
+$config = Join-Path $Vault 'deployment.json'
+$ledger = Join-Path $Vault 'ledger.json'
+if ($Role -eq 'broker') {
+    try {
+        if ([IO.File]::ReadAllText($config) -ne 'SYNTHETIC-CONFIG') { exit 33 }
+        [IO.File]::WriteAllText($ledger, 'BROKER-WRITE')
+        if ([IO.File]::ReadAllText($ledger) -ne 'BROKER-WRITE') { exit 34 }
+    } catch { exit 35 }
+} else {
+    try { [void][IO.File]::ReadAllText($config); exit 36 }
+    catch [UnauthorizedAccessException] { }
+    catch { exit 37 }
+    try { [void][IO.File]::ReadAllText($ledger); exit 38 }
+    catch [UnauthorizedAccessException] { }
+    catch { exit 39 }
+    try { [IO.File]::WriteAllText($ledger, 'CLIENT-WRITE'); exit 40 }
+    catch [UnauthorizedAccessException] { }
+    catch { exit 41 }
+}
+exit 0
+'@ | Set-Content -LiteralPath $probe
+
+    $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    function Run-Fixture {
+        param([pscredential]$Credential, [string]$Sid, [string]$Role)
+        $start = Start-Process -Credential $Credential -FilePath $windowsPowerShell -WorkingDirectory $root `
+            -ArgumentList @('-NoProfile', '-NonInteractive', ''-File', $probe, $vault, $Sid, $Role) `
+            -WindowStyle Hidden -PassThru -Wait
+        if ($start.ExitCode -ne 0) { throw "$Role fixture failed (exit $($start.ExitCode))." }
+    }
+    Run-Fixture $broker.Credential $broker.Sid 'broker'
+    Run-Fixture $client.Credential $client.Sid 'client'
+    if ((Get-Content -LiteralPath (Join-Path $vault 'ledger.json') -Raw) -ne 'BROKER-WRITE') {
+        throw 'Unprivileged client changed the broker ledger.'
+    }
+    'PASS: distinct non-admin broker can use its config and ledger; distinct client cannot read either or write ledger'
+} finally {
+    try {
+        if (Test-Path -LiteralPath $root) {
+            $resolved = (Get-Item -LiteralPath $root).FullName
+            $expected = Join-Path (Get-Item -LiteralPath $env:ProgramData).FullName "agentcall-ci-$suffix"
+            if ($resolved -ne $expected) { throw 'Unexpected fixture cleanup path.' }
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+        }
+    } finally {
+        foreach ($name in $localUsers) {
+            if (Get-LocalUser -Name $name -ErrorAction SilentlyContinue) {
+                Remove-LocalUser -Name $name
+            }
+        }
+    }
+}
