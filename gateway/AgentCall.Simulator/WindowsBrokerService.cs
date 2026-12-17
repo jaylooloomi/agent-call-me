@@ -55,7 +55,7 @@ internal static class WindowsBrokerService
             finally { Console.CancelKeyPress -= cancel; }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or
-            JsonException or ArgumentException or FormatException or Win32Exception)
+            JsonException or ArgumentException or FormatException or Win32Exception or InvalidDataException)
         {
             Console.Error.WriteLine("Production broker mode is unavailable: an independently provisioned Windows identity and protected deployment are required.");
             return 1;
@@ -75,6 +75,8 @@ internal static class WindowsBrokerService
             {
                 if ((File.GetAttributes(name) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
                     throw new InvalidDataException();
+                WindowsConfiguration.VerifyAcl(new FileInfo(name).GetAccessControl(
+                    AccessControlSections.Access | AccessControlSections.Owner), requireProtected: false);
             }
             catch (FileNotFoundException) { } // Files are initialized inside the protected folder.
         }
