@@ -31,13 +31,13 @@ internal sealed class WindowsConfiguration
             throw new InvalidDataException();
     }
 
-    internal static void VerifyAcl(FileSystemSecurity acl)
+    internal static void VerifyAcl(FileSystemSecurity acl, bool requireProtected = true)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var sid = identity.User ?? throw new InvalidDataException();
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        if (!sid.Equals(acl.GetOwner(typeof(SecurityIdentifier))) || !acl.AreAccessRulesProtected)
+        if (!sid.Equals(acl.GetOwner(typeof(SecurityIdentifier))) || (requireProtected && !acl.AreAccessRulesProtected))
             throw new InvalidDataException();
 
         foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
