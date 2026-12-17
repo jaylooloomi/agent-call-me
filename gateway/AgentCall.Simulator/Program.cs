@@ -17,6 +17,11 @@ if (args is ["--broker-fixture", var name, "allow" or "deny"])
     return BrokerAcceptance.RunFixture(name, args[2] == "deny");
 }
 // Do not hand the bridge credential to a directly launched Agent MCP process.
+if (args is ["--broker-serve"])
+{
+    Console.Error.WriteLine("Production broker mode is unavailable until a separate Windows service identity and protected deployment are implemented.");
+    return 1;
+}
 if (args is ["--mcp"])
 {
     Console.Error.WriteLine("Shared Agent Call requires an independently provisioned Windows broker. Direct MCP calling is disabled.");
