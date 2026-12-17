@@ -24,6 +24,8 @@ if (args is ["--broker-fixture", var name, "allow" or "deny"])
 // Do not hand the bridge credential to a directly launched Agent MCP process.
 if (args is ["--broker-production-policy-self-test"])
     return OperatingSystem.IsWindows() ? WindowsBrokerService.PolicySelfTest() : 2;
+if (args is ["--broker-probe", var ownerSid])
+    return OperatingSystem.IsWindows() ? WindowsBrokerProbe.Run(ownerSid) : 2;
 if (args is ["--broker-serve"])
     return OperatingSystem.IsWindows() ? WindowsBrokerService.Run() : 2;
 if (args is ["--mcp"])
