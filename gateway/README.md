@@ -10,6 +10,17 @@ Requires .NET 10. This test uses fake credentials, a temporary ledger, an in-mem
 
 ## Private Windows preflight
 
+
+Before loading a deployment, run the non-dial readiness probe on the authorized Windows host (PowerShell 7):
+
+```powershell
+./gateway/Test-WindowsBridgeReadiness.ps1 -SelfTest
+./gateway/Test-WindowsBridgeReadiness.ps1
+```
+
+It uses only a direct local `GET /healthz` to the previously verified bridge at `127.0.0.1:18765` and checks whether the gateway deployment file exists in the current Windows profile. HTTP `503` can coexist with `relay=reported_up`; that is not proof of a working ring or working audio. `present_not_validated` is only file presence, not verified ACLs, credential provenance or pairing. The probe sends no call, reads no secret values, and always leaves handset ringing untested.
+
+
 The one-shot executable reads `%LOCALAPPDATA%\AgentCallGateway\deployment.json`. The folder and file must be owned by the current Windows SID, with inheritance disabled and no Allow ACE for any identity except that SID, local SYSTEM, and local Administrators. The folder is dedicated to this gateway, not the existing Hermes service. Do not re-use an unrelated directory, store deployment JSON in Git, write secrets into command arguments, or copy secret values into transcripts.
 
 The deployment JSON contract uses these fields:
