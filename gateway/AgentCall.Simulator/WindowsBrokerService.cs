@@ -29,7 +29,10 @@ internal static class WindowsBrokerService
         {
             using var identity = WindowsIdentity.GetCurrent();
             var sid = identity.User ?? throw new InvalidDataException();
+            // Reject filtered admin tokens too, not only effective/elevated administrators.
+            var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
             if (identity.IsSystem || !AccountSid(sid) ||
+                identity.Groups?.Any(group => administrators.Equals(group)) != false ||
                 new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
                 throw new InvalidDataException();
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
