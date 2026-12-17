@@ -11,7 +11,7 @@ namespace AgentCall;
 [SupportedOSPlatform("windows")]
 internal static class WindowsBrokerService
 {
-    private const string Pipe = "agent-call-broker-v1";
+    internal const string Pipe = "agent-call-broker-v1";
     private const int ExistingBridgePort = 18765;
     private static readonly string[] Sources = ["dot", "codex", "claude"];
     private static readonly JsonSerializerOptions Json = new()
