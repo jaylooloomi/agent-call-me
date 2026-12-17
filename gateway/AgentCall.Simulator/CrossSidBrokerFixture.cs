@@ -20,7 +20,19 @@ internal static class CrossSidBrokerFixture
         var authorized = new SecurityIdentifier(authorizedSid);
         if (role == "server")
         {
-            if (authorized.Value == expectedSid || !Directory.Exists(scratch)) return 4;
+            var vault = new DirectoryInfo(scratch);
+            var parent = vault.Parent;
+            const string rootPrefix = "agentcall-ci-";
+            if (authorized.Value == expectedSid || !vault.Exists ||
+                !vault.Name.Equals("vault", StringComparison.OrdinalIgnoreCase) ||
+                parent is null || parent.Parent is null ||
+                !parent.Parent.FullName.Equals(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                    StringComparison.OrdinalIgnoreCase) ||
+                !parent.Name.StartsWith(rootPrefix, StringComparison.Ordinal) ||
+                parent.Name.Length != rootPrefix.Length + 10 ||
+                !parent.Name.AsSpan(rootPrefix.Length).ToArray().All(Uri.IsHexDigit) ||
+                (vault.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                (parent.Attributes & FileAttributes.ReparsePoint) != 0) return 4;
             using var broker = new WindowsPipeBroker(pipe, new Dictionary<SecurityIdentifier, string> { [authorized] = "dot" });
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(4));
             var dispatchCount = 0;
