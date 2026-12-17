@@ -31,20 +31,20 @@ The deployment JSON contract uses these fields:
 | `sources` | object keyed by `dot`, `codex`, and/or `claude`; each entry is `{"key_sha256":"<64 hex chars>","enabled":true}` |
 | `bridge_port` | verified existing bridge port on this Windows host, loopback only |
 | `device_id` | ID of the one already-paired device, never `all` |
-| `ring_token` | existing bridge's ring-only credential; not its admin/API token |
+| `ring_token` | existing v0.7.2 non-admin bridge credential, for the trusted operator or isolated broker only; this credential is not ring-only |
 | `quiet_start`, `quiet_end` | both omitted, or both 24-hour `HH:mm` times in Windows local timezone |
 
-Use a different randomly generated secret for each authorized adapter; use the SHA-256 of the UTF-8 secret in JSON. The adapter supplies only its own raw secret to its child process via process-local `AGENT_CALL_SOURCE_KEY`. Raw keys are not logged or stored by the gateway. Callers with the same Windows security principal can read that principal's protected deployment files: this is a single-owner local design, not an isolation boundary against a compromised Windows account. Do not hand full desktop identity to an untrusted remote agent. The native-style STDIO endpoint is present, but did not alter installed Codex or Claude settings. A restricted Dot launcher is not set up by this branch; an approved connector can wrap the documented one-shot CLI.
+Use a different randomly generated secret for each authorized adapter; use the SHA-256 of the UTF-8 secret in JSON. The adapter supplies only its own raw secret to its child process via process-local `AGENT_CALL_SOURCE_KEY`. Raw keys are not logged or stored by the gateway. Callers with the same Windows security principal can read that principal's protected deployment files: this is a single-owner local design, not an isolation boundary against a compromised Windows account. Do not hand full desktop identity to an untrusted remote agent. The MCP protocol is tested synthetically; live direct STDIO is disabled in this candidate. A restricted Dot launcher is not set up by this branch; an approved connector can wrap the documented one-shot CLI.
 
 ```powershell
 dotnet run --project gateway/AgentCall.Simulator -- --preflight
 ```
 
-`config_verified` means the deployed file passed ACL, ownership and schema checks only. Confirm the real bridge independently uses the expected local port, documented v0.7.2 POST contract, valid ring-only token, and the existing pairing; do not enable new ports or restart anything for this step.
+`config_verified` means the deployed file passed ACL, ownership and schema checks only. Confirm the real bridge independently uses the expected local port, documented v0.7.2 POST contract, the intended non-admin token (not a strictly ring-only token), and the existing pairing; do not enable new ports or restart anything for this step.
 
 ## One authorized acceptance call
 
-With the phone locked and the owner expecting a call, the authorized local launcher writes a single JSON line to the built program's `--request` stdin. Generate one fresh GUID and expiry with enough room for setup and at most 120 seconds. Use a trusted process-local environment, not saved shell history, for the source key. Example protocol (placeholder values, not executable):
+With the phone locked and the owner expecting a call, the trusted Windows operator, not a third-party Agent process, writes a single JSON line to the built program's `--request` stdin. Generate one fresh GUID and expiry with enough room for setup and at most 120 seconds. Use a trusted process-local environment, not saved shell history, for the source key. Example protocol (placeholder values, not executable):
 
 ```json
 {"operation":"call_me","request_id":"00000000-0000-0000-0000-000000000001","expires_at":"<live UTC timestamp within 120 seconds>","reason_code":"build_complete"}
@@ -54,9 +54,11 @@ Check `{"operation":"status","request_id":"<same request GUID>"}` using the same
 
 The ledger is bounded, file-locked and fails closed on invalid state; the acceptance simulates an interrupted dispatch by retaining a reservation and does not prove AC-loss recovery. To remove the candidate, stop invoking it and disable its source permissions; do not delete pending ledger entries or change the original Hermes service while any outcome is uncertain.
 
-## Local MCP adapter (Codex / Claude Code)
+## Shared Agent release gate
 
-Use the full path to the prebuilt .NET executable as the command with sole argument `--mcp` in a trusted client launcher; give each client its own process-local key. This implementation advertises [MCP 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle) with `call_me` and `call_status`. It uses UTF-8, newline-framed JSON-RPC and no listener of its own. The launcher's UI should require an explicit owner decision for a real test call. Startup and tool calls are verified with a synthetic protocol harness, not live installations of Codex / Claude Code. Do not place real keys in version control or broad environment profiles.
+Live direct `--mcp` returns unavailable before opening deployment files, reading an adapter credential, or accepting stdin. Do not configure Codex or Claude Code to run the owner-only `--request` command. MCP protocol fixtures remain part of the synthetic test suite.
+
+The pinned Hermes v0.7.2 [authorization implementation](https://github.com/Quavon-dev/hermes-call/blob/v0.7.2/bridge/hermescall_bridge/api.py#L29-L45) allows the non-admin Hermes call token to invoke chat, phone queries, presentation and call routes. That token is **not** a ring-only or single-device credential; the adapter must never receive it. Pairing/admin APIs are not granted by the non-admin token. A release needs either upstream enforcement of a true one-device call-only credential or an isolated broker retaining the broader credential inside its own OS identity and exposing only the fixed-recipient call/status contract. The current candidate implements neither live release path.
 
 See the [Windows broker release gate](../docs/agent-call-design/windows-broker-release-gate.md) before allowing unattended client access.
 
