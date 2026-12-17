@@ -25,6 +25,10 @@ function New-FixtureAccount {
     $secret = 'Ci9!' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $password = ConvertTo-SecureString -String $secret -AsPlainText -Force
     $local = New-LocalUser -Name $Name -Password $password -Description 'Ephemeral Agent Call CI fixture'
+    $users = Get-LocalGroup -SID 'S-1-5-32-545'
+    if (-not (Get-LocalGroupMember -Group $users.Name | Where-Object SID -eq $local.SID)) {
+        Add-LocalGroupMember -Group $users.Name -Member $local
+    }
     return @{
         Sid = $local.SID.Value
         Credential = [pscredential]::new("$env:COMPUTERNAME\$Name", $password)
