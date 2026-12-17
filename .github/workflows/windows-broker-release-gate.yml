@@ -22,9 +22,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet run --no-build --project gateway/AgentCall.Simulator -- --broker-self-test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Direct MCP must fail closed before accepting requests
+      - name: Explicit identities only; default broker and direct MCP fail closed
         shell: pwsh
         run: |
+          dotnet run --no-build --project gateway/AgentCall.Simulator -- --broker-production-policy-self-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:AGENT_CALL_SOURCE_KEY = 'synthetic-ci-not-a-credential'
           $result = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' |
             dotnet run --no-build --project gateway/AgentCall.Simulator -- --mcp 2>&1
