@@ -25,43 +25,47 @@ internal static class BrokerAcceptance
         {
             using var broker = new WindowsPipeBroker(name, new Dictionary<SecurityIdentifier, string> { [target] = "dot" });
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            const string targetDevice = "synthetic-iphone";
-            const string fixtureToken = "fixture-not-a-live-credential";
-            const int injectedLoopbackPort = 11111;
             var calls = 0;
-            var now = new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.Zero);
-            var deployment = new Deployment(false, new() { ["dot"] = new(new string('a', 64), true) },
-                injectedLoopbackPort, targetDevice, fixtureToken, null, null);
-            var ledger = Path.Combine(dir.FullName, "ledger.json");
-
-            string Dispatch(string source, string payload) => EntryPoint.Format(
-                EntryPoint.HandlePeer(payload, source, () => deployment, ledger,
-                    cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken, new FixtureUpstream(Check)),
-                    () => now, TimeZoneInfo.Utc));
-
-            HttpResponseMessage Check(HttpRequestMessage request)
-            {
-                if (request.Method != HttpMethod.Post ||
-                    request.RequestUri != new Uri($"http://127.0.0.1:{injectedLoopbackPort}/v1/calls") ||
-                    request.Headers.Authorization?.Scheme != "Bearer" ||
-                    request.Headers.Authorization?.Parameter != fixtureToken)
-                    throw new InvalidOperationException("Fixture saw an unexpected outbound route.");
-                using var body = JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
-                if (body.RootElement.GetProperty("device").GetString() != targetDevice ||
-                    body.RootElement.EnumerateObject().Count() != 3)
-                    throw new InvalidOperationException("Fixture transport did not enforce its fixed recipient/body.");
-                calls++;
-                return new(HttpStatusCode.BadGateway); // Ambiguous upstream receipt: never retry this ID.
-            }
-
+            var dispatch = CreateFixtureDispatch(Path.Combine(dir.FullName, "ledger.json"), () => calls++);
             Console.WriteLine("READY");
             Console.Out.Flush();
             for (int i = 0; i < (blockPeer ? 1 : 10); i++)
-                broker.ServeOne(Dispatch, deadline.Token).GetAwaiter().GetResult();
+                broker.ServeOne(dispatch, deadline.Token).GetAwaiter().GetResult();
             Console.WriteLine(calls);
             return 0;
         }
         finally { dir.Delete(recursive: true); }
+    }
+
+    internal static Func<string, string, string> CreateFixtureDispatch(string ledger, Action onDispatch)
+    {
+    const string targetDevice = "synthetic-iphone";
+    const string fixtureToken = "fixture-not-a-live-credential";
+    const int injectedLoopbackPort = 11111;
+    var now = new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.Zero);
+    var deployment = new Deployment(false, new() { ["dot"] = new(new string('a', 64), true) },
+        injectedLoopbackPort, targetDevice, fixtureToken, null, null);
+
+    return (source, payload) => EntryPoint.Format(
+        EntryPoint.HandlePeer(payload, source, () => deployment, ledger,
+            cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken, new FixtureUpstream(Check)),
+            () => now, TimeZoneInfo.Utc));
+
+    HttpResponseMessage Check(HttpRequestMessage request)
+    {
+        if (request.Method != HttpMethod.Post ||
+            request.RequestUri != new Uri($"http://127.0.0.1:{injectedLoopbackPort}/v1/calls") ||
+            request.Headers.Authorization?.Scheme != "Bearer" ||
+            request.Headers.Authorization?.Parameter != fixtureToken)
+            throw new InvalidOperationException("Fixture saw an unexpected outbound route.");
+        using var body = JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+        if (body.RootElement.GetProperty("device").GetString() != targetDevice ||
+            body.RootElement.EnumerateObject().Count() != 3)
+            throw new InvalidOperationException("Fixture transport did not enforce its fixed recipient/body.");
+        onDispatch();
+        return new(HttpStatusCode.BadGateway); // Ambiguous upstream receipt: never retry this ID.
+    }
+
     }
 
     internal static void Verify()
