@@ -39,17 +39,24 @@ internal static class WindowsBrokerService
                 "AgentCallGateway");
             var ledger = Path.Combine(folder, "ledger.json");
             var identities = LoadIdentities(folder, sid);
-            _ = LoadDeployment(folder, ledger, sid, identities);
+            ValidateLedgerFiles(ledger);
+            _ = LoadDeployment(folder, sid, identities);
             using var broker = new WindowsPipeBroker(Pipe, identities);
             using var stop = new CancellationTokenSource();
             ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; stop.Cancel(); };
             Console.CancelKeyPress += cancel;
             try
             {
-                string Handle(string source, string payload) => EntryPoint.Format(EntryPoint.HandlePeer(
-                    payload, source, () => LoadDeployment(folder, ledger, sid, identities),
-                    ledger, cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
-                    () => DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+                string Handle(string source, string payload)
+                {
+                    try { ValidateLedgerFiles(ledger); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                    { return EntryPoint.Format(new("unavailable")); }
+                    return EntryPoint.Format(EntryPoint.HandlePeer(
+                        payload, source, () => LoadDeployment(folder, sid, identities),
+                        ledger, cfg => new HermesTransport(cfg.BridgePort, cfg.DeviceId, cfg.RingToken),
+                        () => DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+                }
                 while (!stop.IsCancellationRequested)
                     broker.ServeOne(Handle, stop.Token).GetAwaiter().GetResult();
                 return 0;
@@ -65,13 +72,22 @@ internal static class WindowsBrokerService
         }
     }
 
-    private static Deployment LoadDeployment(string folder, string ledger, SecurityIdentifier current,
+    private static Deployment LoadDeployment(string folder, SecurityIdentifier current,
         IReadOnlyDictionary<SecurityIdentifier, string> started)
     {
         var currentIdentities = LoadIdentities(folder, current);
         if (currentIdentities.Count != started.Count ||
             currentIdentities.Any(pair => !started.TryGetValue(pair.Key, out var source) || source != pair.Value))
             throw new InvalidDataException();
+        var deployment = EntryPoint.ParseConfig(ReadProtected(Path.Combine(folder, "deployment.json")));
+        if (deployment.BridgePort != ExistingBridgePort ||
+            deployment.Sources.Keys.Any(source => !started.Values.Contains(source)))
+            throw new InvalidDataException();
+        return deployment;
+    }
+
+    private static void ValidateLedgerFiles(string ledger)
+    {
         foreach (var name in new[] { ledger, ledger + ".pending", ledger + ".lock" })
         {
             try
@@ -83,11 +99,6 @@ internal static class WindowsBrokerService
             }
             catch (FileNotFoundException) { } // Files are initialized inside the protected folder.
         }
-        var deployment = EntryPoint.ParseConfig(ReadProtected(Path.Combine(folder, "deployment.json")));
-        if (deployment.BridgePort != ExistingBridgePort ||
-            deployment.Sources.Keys.Any(source => !started.Values.Contains(source)))
-            throw new InvalidDataException();
-        return deployment;
     }
 
     private static IReadOnlyDictionary<SecurityIdentifier, string> LoadIdentities(string folder,
