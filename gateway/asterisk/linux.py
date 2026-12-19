@@ -22,7 +22,7 @@ def _speech(text):
     return base64.b64encode(pcm)
 
 
-def _credentials():
+def _credentials(native=False):
     path = Path(os.environ.get("CREDENTIALS_DIRECTORY") or
                 Path.home() / ".config" / "agent-call-me") / "owner.json"
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -32,16 +32,16 @@ def _credentials():
                 or info.st_mode & 0o077):
             raise PermissionError("Expected private owner credentials")
         config = json.load(stream)
-    return _validate(config)
+    return _validate(config, native)
 
 
-def _validate(config):
+def _validate(config, native=False):
     caller, owner = config["caller"], config["owner"]
-    password, image = config["password"], config["image"]
+    password, image = config["password"], None if native else config["image"]
     if (not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", s) for s in (caller, owner))
             or caller.lower() == owner.lower()
             or not re.fullmatch(r"[A-Za-z0-9._+/@%=-]+", password)
-            or not re.fullmatch(r"sha256:[0-9a-f]{64}", image)):
+            or (not native and not re.fullmatch(r"sha256:[0-9a-f]{64}", image))):
         raise ValueError("Invalid owner settings")
     return image, f"{caller}\n{owner}\n{password}\n".encode()
 
@@ -69,12 +69,16 @@ def setup():
     if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
             or info.st_mode & 0o077):
         sys.exit("Expected a private configuration directory (0700).")
-    config = {"image": _image("agent-call-sip-lab:tts"),
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pjsip", action="store_true")
+    native = parser.parse_args().pjsip
+    config = {"image": None if native else _image("agent-call-sip-lab:tts"),
               "caller": input("Caller username: ").strip(),
               "owner": input("Owner username: ").strip(),
               "password": getpass.getpass("Caller SIP password: ")}
     try:
-        _validate(config)
+        _validate(config, native)
     except ValueError:
         sys.exit("Invalid usernames, password characters or image ID.")
     with tempfile.NamedTemporaryFile(dir=directory, mode="w", delete=False) as f:

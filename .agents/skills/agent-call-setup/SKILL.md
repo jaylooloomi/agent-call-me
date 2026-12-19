@@ -13,7 +13,9 @@ description: 引導初次使用 agent-call-me 的使用者完成 Windows 或 Lin
 
 ## Linux
 
-若執行環境是 Linux，依 [Linux 安裝與設定](../../../README.md#linux-安裝與設定) 檢查 Python、Docker 和網路（離線合成另需 espeak-ng、sox），建置並先跑 --dry-run。已設定時保留原綁定。需要新設定時請使用者自行於可信任終端執行 python -m agent_sip.linux，事先說明 0600 明文檔和替換行為，雲端優先使用 systemd 憑證。勿讀出設定內容或在對話收取密碼。確認手機登入另一個 Linphone 帳戶並允許通知，獲授權後依 [call-owner](../call-owner/SKILL.md) 做一次鎖屏驗收。Linux 到此結束。
+Linux 無 Docker 或指定 PJSIP 時，依 README 的「Linux 免 Docker 測試版」安裝 ./gateway[pjsip]，先執行 agent-call-me --backend pjsip --dry-run "語音測試"。既有 Linux 帳密可沿用，首次設定由本人執行 python -m agent_sip.linux --pjsip（會覆寫 0600 明文設定檔）。經授權才用 --backend pjsip 撥一次，跳過 Docker 步驟。
+
+若執行環境是 Linux 且使用 Asterisk，依 [Linux 安裝與設定](../../../README.md#linux-安裝與設定) 檢查 Python、Docker 和網路（離線合成另需 espeak-ng、sox），建置並先跑 --dry-run。已設定時保留原綁定。需要新設定時請使用者自行於可信任終端執行 python -m agent_sip.linux，事先說明 0600 明文檔和替換行為，雲端優先使用 systemd 憑證。勿讀出設定內容或在對話收取密碼。確認手機登入另一個 Linphone 帳戶並允許通知，獲授權後依 [call-owner](../call-owner/SKILL.md) 做一次鎖屏驗收。Linux 到此結束。
 
 ## 1. 先檢查，從缺少的步驟接續
 

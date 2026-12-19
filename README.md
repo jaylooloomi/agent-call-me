@@ -83,6 +83,21 @@ agent-call-me "測試全部通過，可以查看部署報告了。"
 
 使用官方 Linphone App 即可接聽，不需自行編譯 iOS App。請使用官方帳號收話，第三方 SIP 帳號有[手機推播限制](https://www.linphone.org/en/faq/)。
 
+### Linux 免 Docker 測試版（PJSIP）
+
+Linux 主機沒有 Docker 權限時，可用 PJSIP 直接撥給 Linphone。以下從專案根目錄執行，需有相容的 Python 套件、可寫的 `/dev/shm` 及系統 CA 憑證。已在 Ubuntu x86_64、Python 3.12 驗證本機音訊和按鍵 1，iPhone 收到來電並響鈴，另一次接聽測試中使用者確認聽到語音，PJSIP 收到按鍵 1。
+
+```bash
+python3 -m venv ~/.venvs/agent-call-me
+source ~/.venvs/agent-call-me/bin/activate
+python -m pip install './gateway[pjsip]'
+agent-call-me --backend pjsip --dry-run '你好，這是中文語音測試。'
+```
+
+模擬使用本機 SIP 收話端，不讀帳密。真機需能以 TLS 連到 `sip.linphone.org:5061` 並收發 UDP 語音。模擬通過後，若尚未設定帳號，請本人在私人終端執行 `python -m agent_sip.linux --pjsip`，輸入主叫、手機帳號名稱與主叫密碼。這會覆寫下節的明文設定檔，沒有 Docker 映像綁定。已有 Linux 帳密時可沿用，不必重設。使用 systemd 憑證時只需 `caller`、`owner`、`password`。
+
+取得撥號授權後，用 `agent-call-me --backend pjsip '你好，這是來電測試。'` 撥一次。省略 `--backend pjsip` 仍會使用 Asterisk。若回傳 `unknown`，不要自動重撥。
+
 ### Linux 安裝與設定
 
 以下以 Ubuntu 為例，在可執行 Docker 的可信任帳戶下，從專案根目錄操作。Windows 使用者請跳到下一節。
