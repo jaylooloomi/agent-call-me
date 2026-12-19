@@ -1,5 +1,7 @@
 # Call Agents Research
 
+已設定好來電的使用者可以說「請用 `$call-owner` 在測試通過後打電話給我」。兩個 Skill 都保存在專案的 `.agents/skills/`。其他專案的 Agent 可讀取本專案 [撥號 Skill](.agents/skills/call-owner/SKILL.md) 的絕對路徑，並在已設定的 Windows 帳戶下執行。只要模擬時請明說「只試跑，不要撥號」。
+
 第一次使用請輸入「請用 `$agent-call-setup` 帶我完成 Linphone 中文來電設定」。若 Agent 未自動載入 Skill，請它讀取 [初次設定指南](.agents/skills/agent-call-setup/SKILL.md)。預設先做本機模擬，只有獲得撥號授權才測試真機。
 
 目前主線為單向中文語音來電，請看 [CLI 使用方式與分階段計畫](docs/agent-call-design/notification-roadmap.md)。下方保留早期研究紀錄。
