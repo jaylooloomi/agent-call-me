@@ -1,0 +1,55 @@
+﻿# 單向中文來電通知計畫
+
+目標是讓不同 Agent 用同一個介面通知唯一配對的本人。只播放中文，不接收麥克風、不做即時對話、不指定任意號碼。
+
+## 第一階段 · 本機 CLI 已實作
+
+在已設定私人橋接的 Windows 使用者帳號下，從專案根目錄安裝。需要 Python 3.10+、setuptools 77+、Windows PowerShell、Hanhan Desktop 語音及 Ubuntu WSL。確保 Python 使用者 Scripts 目錄在 PATH。CLI 安裝不會建立配對或自動部署中繼。
+
+```powershell
+python -m pip install --user --no-build-isolation --no-deps ./gateway
+agent-call --dry-run "部署已完成"
+agent-call "部署已完成"
+agent-call --backend hermes "研究報告已完成"
+```
+
+Agent 處理動態文字時，直接啟動程序並以 UTF-8 stdin 傳入，避免把訊息拼進 shell 指令或命令列紀錄。下例僅合成檢查。移除 --dry-run 即撥一次。
+
+```python
+import json, subprocess
+p = subprocess.run(["agent-call", "--dry-run", "-"], input="中文通知".encode("utf-8"),
+                   capture_output=True, timeout=165)
+result = json.loads(p.stdout)
+```
+
+- 每次只接受一則非空白訊息，最多 8192 個 UTF-8 位元組，合成後上限 35 秒。長文由呼叫方摘要，不拆成多通。
+- 正常執行輸出一行 JSON。結束碼 0 的 ready 表示合成檢查通過，未測連線。sent 表示接通且發送完畢，不能推定本人聽見。receiver_report 是可選的最近一次 RTCP 回報。
+- 結束碼 2 表示參數或輸入錯誤。結束碼 1 包括未接、拒接、驗證失敗、傳輸不明。逾時、unknown、unverified 或缺少結果都不可自動重撥。
+- 僅供有相同 Windows 與 WSL 權限的受信任本機程序。現有 owner_call.py 在 WSL 內讀取管理憑證。不要把主機帳號、憑證或 shell 開放給遠端 Agent。現階段沒有每個 Agent 的隔離、限流或跨程序去重。
+
+### 後端邊界與部署
+
+```text
+本機 Agent → agent-call → notify(text, dry_run) → Hermes adapter
+  → Windows 中文 TTS → WSL owner_call → loopback Bridge → 私人 Relay
+  → 官方推播閘道 → APNs → iPhone 響鈴
+  → WebRTC 經私人 TURN → iPhone 播音
+```
+
+新增後端時實作 notify(text, dry_run) 並在 gateway/agent_call.py 的白名單註冊，回傳上述狀態字典。用 AGENT_CALL_BACKEND 設預設，--backend 優先。未註冊名稱直接失敗。替換整個 adapter 時可自行選 TTS，Agent 不依賴 Hermes 協定。第一版只有 Hermes 真實後端，測試另注入 fake。
+
+Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受原版 bridge/hermescall_bridge 及獨立輸出目錄，核對原始雜湊後生成 api.py、calls.py。與 fixed_clip.py 一起部署至備份過的橋接套件，保留原配對與 secrets。部署環境為 ~/.local/share/dot-hermes-call-private，使用其 venv 和本機 18765 埠。啟動設定 AGENT_CLIP_PCMU=1 使單向播放優先使用 PCMU。--dry-run 不撥號。維護者的 -Probe 另需在 WSL 設定 AGENT_TURN_SECRET_FILE 和 AGENT_TURN_URL，僅限自有 TURN。
+
+測試在 gateway 執行 python -m unittest test_agent_call。2026-12-20 新 CLI 真機接通、音訊發送完畢，最近一次回報零丟包。先前 PCMU 已由本人確認出聲，本次 CLI 聽感另待確認。
+
+## 分階段交付與驗收
+
+| 順序 | 交付 | 完成條件 |
+|---|---|---|
+| 2 | 共用 Gateway 和隔離 Broker | 延用 AgentCall.Simulator 的獨立帳號與管線驗證，接入單向播放。只有 Broker 可讀後端憑證。每個來源有身分、撤銷、速率限制、請求 ID 與去重。併發、重啟、重送都不會多撥，忙線立即回報。歷史只保留時間、來源、狀態，不留原文與音檔。 |
+| 3 | MCP | 提供 call_owner(message, request_id)，只走 Gateway。兩個不同 Agent 在模擬後端通過授權、拒絕、去重與狀態查詢測試後才開放實機。 |
+| 4 | 私人 HTTP API | POST /v1/notify 與狀態查詢。私網 TLS、獨立金鑰、輪替與撤銷。用 n8n 驗證超時重送不重撥，不對外暴露 Hermes。 |
+| 5 | Plugin 與 Skill | 為各平台包裝 CLI 或 MCP，附安裝、授權與故障排除範例。全新環境能完成試跑，外掛不保存 Hermes 金鑰。 |
+| 6 | 第二個通話後端 | 評估自有 iOS App、VoIP 推播憑證與推播服務。以相同合約測試並驗收鎖屏響鈴及中文聽感，切換與回退均不改 Agent 指令。 |
+
+每階段先以模擬後端驗證，再按本人授權做單次真機驗收。既有 C# Broker 和 MCP 原型目前未接入這條 CLI 路徑。
