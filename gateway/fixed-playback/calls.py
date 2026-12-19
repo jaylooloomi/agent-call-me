@@ -391,6 +391,12 @@ class CallManager:
         call.pc = pc
         sender = pc.addTrack(ForwardTrack(call.out))
         fixed = call.ring is not None and call.ring.clip is not None
+        if fixed:
+            import os
+            if os.getenv("AGENT_CLIP_PCMU") == "1":
+                tx = next(t for t in pc.getTransceivers() if t.sender is sender)
+                codecs = sender.getCapabilities("audio").codecs
+                tx.setCodecPreferences(sorted(codecs, key=lambda c: c.mimeType.lower() != "audio/pcmu"))
 
         @pc.on("track")
         def on_track(track: Any) -> None:

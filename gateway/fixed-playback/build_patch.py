@@ -77,7 +77,13 @@ change('        media = self._timeout("media", MEDIA_TIMEOUT)', '''        if ri
             call.task = asyncio.create_task(play(self, call))
         media = self._timeout("media", MEDIA_TIMEOUT)''')
 change('        pc.addTrack(ForwardTrack(call.out))','''        sender = pc.addTrack(ForwardTrack(call.out))
-        fixed = call.ring is not None and call.ring.clip is not None''')
+        fixed = call.ring is not None and call.ring.clip is not None
+        if fixed:
+            import os
+            if os.getenv("AGENT_CLIP_PCMU") == "1":
+                tx = next(t for t in pc.getTransceivers() if t.sender is sender)
+                codecs = sender.getCapabilities("audio").codecs
+                tx.setCodecPreferences(sorted(codecs, key=lambda c: c.mimeType.lower() != "audio/pcmu"))''')
 change('            if pc.connectionState == "failed" and call.resumable:', '''            if fixed and pc.connectionState == "connected":
                 self._resumed(call)
             if pc.connectionState == "failed" and call.resumable:''')

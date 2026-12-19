@@ -72,3 +72,7 @@ Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受
 通知改用 Hermes 原生 sendrecv 和預設編碼排序，忽略舊的 AGENT_CLIP_PCMU 設定。手機可能傳送麥克風封包。橋接使用 aiortc 1.15.0 的 receiver._enabled 在解碼前丟棄，不開啟對話、錄音或辨識。此為內部欄位，升級須重新驗證。只還原協商，保留提示音及播放流程。實驗版僅接受協商出 sendrecv 的來電通知。
 
 本機 WebRTC 測試驗證模擬手機發送音訊、橋接停用接收、通知可解碼及重連。私人 TURN 測試通過。2026-12-20 真機一次接通，Opus，約 3.05 秒開始播報，接收回報丟失 1 包。本人確認無聲。此通同時改變方向和編碼，無法單獨判定哪個因素造成無聲。線上已還原 b781576 單向 PCMU 優先設定，私人 TURN 模擬接收測試通過，真機穩定性未解決。
+
+## 實驗分支 experiment/hermes-sendrecv-pcmu
+
+保留 sendrecv 與解碼前丟棄手機音訊的邏輯，只恢復 AGENT_CLIP_PCMU=1 時的 PCMU 優先排序。本機 WebRTC 及私人 TURN 測試通過。2026-12-20 真機一次接通，協商 PCMU/8000，約 3.05 秒開始播報，接收回報遺失 2 包。未收到 App 播放確認，真人聽感待確認。
