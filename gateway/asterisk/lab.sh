@@ -32,7 +32,7 @@ allow=ulaw
 direct_media=no
 CONF
 target=sip:phone@127.0.0.1:5090
-sipp -sn uas -i 127.0.0.1 -p 5090 -m 1 -timeout 20s -timeout_error > /tmp/uas.log 2>&1 &
+sipp -sn uas -i 127.0.0.1 -p 5090 -mp 16480 -m 1 -timeout 70s -timeout_error > /tmp/uas.log 2>&1 &
 uas=$!
 ;;
 check|ring)
@@ -76,6 +76,17 @@ target="sip:$callee@sip.linphone.org:5061;transport=tls"
 ;;
 *) exit 2;;
 esac
+if [ "${2:-}" = speech ]; then
+ base64 -d > /tmp/notice.sln
+ size=$(wc -c </tmp/notice.sln)
+ [ "$size" -ge 320 ] && [ "$size" -le 560000 ] && [ $((size % 2)) = 0 ] || exit 2
+ chown asterisk:asterisk /tmp/notice.sln
+ sed -i '/Wait(2)/a\ same => n,Playback(/tmp/notice)\n same => n,NoOp(VOICE_RESULT_${PLAYBACKSTATUS})\n same => n,Wait(1)' /etc/asterisk/extensions.conf
+ if [ "$1" = local ]; then
+  python3 /receive.py &
+  rx=$!
+ fi
+fi
 chown asterisk:asterisk /etc/asterisk/pjsip.conf
 chmod 600 /etc/asterisk/pjsip.conf
 chown -R asterisk:asterisk /etc/asterisk
@@ -95,6 +106,11 @@ asterisk -rx "channel originate PJSIP/owner/$target extension s@probe"
 if [ "$1" = local ]; then
  wait "$uas" || { tail -20 /tmp/uas.log; tail -12 /tmp/pbx.log; exit 1; }
  grep -q 'Agent Call answered' /tmp/pbx.log
+ if [ "${2:-}" = speech ]; then
+  grep -q VOICE_RESULT_SUCCESS /tmp/pbx.log || { tail -15 /tmp/pbx.log; exit 1; }
+  touch /tmp/done
+  wait "$rx"
+ fi
  echo 'PASS SIPp INVITE -> 180 -> 200 -> ACK -> BYE'
 fi
 
@@ -102,6 +118,18 @@ if [ "$1" = ring ]; then
  for i in $(seq 1 38); do
   if grep -q 'Agent Call answered' /tmp/pbx.log; then
    echo 'SIP answered, verify lock screen separately'
+   if [ "${2:-}" = speech ]; then
+    for j in $(seq 1 42); do
+     if grep -q VOICE_RESULT_SUCCESS /tmp/pbx.log; then
+      echo 'Asterisk playback completed. Confirm audible speech on the handset.'
+      sleep 2
+      exit 0
+     fi
+     sleep 1
+    done
+    echo 'Playback unconfirmed. No retry.'
+    exit 1
+   fi
    sleep 3
    exit 0
   fi
