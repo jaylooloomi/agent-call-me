@@ -16,7 +16,7 @@ class LinuxTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "owner.json"
-        env = patch.dict(os.environ, CREDENTIALS_DIRECTORY=folder.name)
+        env = patch.dict(os.environ, CREDENTIALS_DIRECTORY=folder.name, AGENT_CALL_TTS="offline")
         env.start()
         self.addCleanup(env.stop)
         self.image = "sha256:" + "a" * 64

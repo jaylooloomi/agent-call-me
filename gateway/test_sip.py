@@ -5,7 +5,7 @@ import agent_sip
 
 
 @patch("agent_sip.sys.platform", "win32")
-@patch.dict("os.environ", {"WINDIR": "C:/Windows"})
+@patch.dict("os.environ", {"WINDIR": "C:/Windows", "AGENT_CALL_TTS": "offline"})
 class SipTests(unittest.TestCase):
     @patch("agent_sip.subprocess.run")
     def test_local_only(self, run):

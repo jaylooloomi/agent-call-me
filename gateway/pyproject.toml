@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-call-me"
-version = "0.2.0"
+version = "0.3.0"
+dependencies = ["edge-tts>=7.4.2,<8", "miniaudio>=1.61,<2"]
 requires-python = ">=3.10"
 
 [project.scripts]

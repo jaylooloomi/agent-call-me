@@ -4,6 +4,7 @@ import base64
 import os
 from pathlib import Path
 import subprocess
+from .speech import prepare
 
 
 def notify(text, dry_run):
@@ -14,7 +15,11 @@ def notify(text, dry_run):
     else:
         return {"status": "unsupported_platform"}
     try:
-        run = launch(text, dry_run)
+        audio = prepare(text)
+    except Exception:
+        return {"status": "validation_failed", "stage": "tts", "retry": False}
+    try:
+        run = launch(text, dry_run, audio)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
         if sys.platform != "linux":
             raise
@@ -22,13 +27,15 @@ def notify(text, dry_run):
     return _result(run, dry_run)
 
 
-def _windows(text, dry_run):
+def _windows(text, dry_run, audio):
     exe = Path(os.environ["WINDIR"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     cmd = [str(exe), "-NoProfile", "-NonInteractive", "-File",
            str(Path(__file__).with_name("Speak-Linphone.ps1")), "-Stored"]
     if not dry_run:
         cmd.append("-Call")
-    return subprocess.run(cmd, input=base64.b64encode(text.encode()) + b"\n",
+    if audio is not None:
+        cmd.append("-Prepared")
+    return subprocess.run(cmd, input=audio or base64.b64encode(text.encode()) + b"\n",
                           capture_output=True, timeout=150)
 
 

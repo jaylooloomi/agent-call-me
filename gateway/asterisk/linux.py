@@ -83,15 +83,17 @@ def setup():
     print("Saved private owner.json (0600, unencrypted). No call placed.")
 
 
-def launch(text, dry_run):
+def launch(text, dry_run, audio):
     image, prefix = ("agent-call-sip-lab:tts", b"") if dry_run else _credentials()
     image = _image(image)
-    clip = _speech(text)
-    prompt = _speech("收到通知，請按一確認。")
+    if audio is None:
+        clip = _speech(text)
+        prompt = _speech("收到通知，請按一確認。")
+        audio = prompt + b"\n" + clip + b"\n"
     cmd = ["docker", "run", "--rm", "-i", "--tmpfs", "/tmp", "--tmpfs",
            "/etc/asterisk", "--pull=never", image,
            "local" if dry_run else "ring", "speech"]
-    return subprocess.run(cmd, input=prefix + prompt + b"\n" + clip + b"\n",
+    return subprocess.run(cmd, input=prefix + audio,
                           capture_output=True, timeout=150)
 
 

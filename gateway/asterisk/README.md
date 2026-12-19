@@ -1,4 +1,4 @@
-﻿# Asterisk → Linphone 鎖屏來電實驗
+# Asterisk → Linphone 鎖屏來電實驗
 
 第一階段只測一次來電。接聽後等待兩秒掛斷，沒有語音。不開放主機連接埠，也不自動重撥。
 
@@ -23,7 +23,7 @@ printf 'testsender\ntestowner\nfixture\n' | docker run --rm -i --tmpfs /tmp --tm
 
 ## 第二階段 · 中文語音
 
-在 gateway/asterisk 目錄執行。Windows PowerShell 使用 Hanhan Desktop 合成 8 kHz、16 位元、單聲道 PCM，最長 35 秒。主叫密碼在本機遮蔽輸入，只經標準輸入傳入一次性容器，音訊和 SIP 設定位於 tmpfs。接聽後等兩秒再播放，播完後提示按 1，等待按鍵最多 8 秒。舊的 Test-Linphone.cmd 只測響鈴。
+在 gateway/asterisk 目錄執行。CLI 預設透過 Microsoft Edge TTS 合成台灣中文，包含模擬。直接執行下方 Windows PowerShell 腳本則使用 Hanhan Desktop 合成 8 kHz、16 位元、單聲道 PCM，最長 35 秒。主叫密碼在本機遮蔽輸入，只經標準輸入傳入一次性容器，音訊和 SIP 設定位於 tmpfs。接聽後等兩秒再播放，播完後提示按 1，等待按鍵最多 8 秒。舊的 Test-Linphone.cmd 只測響鈴。
 
 ```powershell
 wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .

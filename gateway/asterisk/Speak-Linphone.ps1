@@ -1,13 +1,22 @@
 ﻿param(
     [string]$Text,
     [switch]$Stored,
+    [switch]$Prepared,
     [string]$Caller,
     [string]$Owner,
     [switch]$Call
 )
 $ErrorActionPreference='Stop'
 $image='agent-call-sip-lab:tts'
-if ($Stored) {
+if ($Prepared) {
+    $prompt=[Console]::ReadLine()
+    $body=[Console]::ReadLine()
+    foreach ($line in @($prompt,$body)) {
+        $size=[Convert]::FromBase64String($line).Length
+        if ($size -lt 320 -or $size -gt 560000 -or $size % 2) {throw 'Invalid PCM'}
+    }
+    $clip=$prompt+"`n"+$body
+} elseif ($Stored) {
     $Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))
 }
 if ($Stored -and $Call) {
@@ -19,6 +28,7 @@ if ($Stored -and $Call) {
 }
 $version=& "$env:WINDIR\System32\wsl.exe" -d Ubuntu -e docker image inspect $image --format '{{json .Config.Labels}}'
 if ($LASTEXITCODE -or ($version | ConvertFrom-Json).'agentcall.ack' -ne '1') {throw 'Rebuild the SIP image and update the saved image binding before dialing'}
+if (-not $Prepared) {
 if (-not $Text -or -not $Text.Trim()) {throw 'Empty message'}
 Add-Type -AssemblyName System.Speech
 $voice=New-Object System.Speech.Synthesis.SpeechSynthesizer
@@ -42,6 +52,7 @@ try {
 } finally {
     $voice.Dispose()
     $stream.Dispose()
+}
 }
 $mode='local'
 $payload=$clip
