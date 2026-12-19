@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 304" role="img" aria-labelledby="title desc">
   <title id="title">agent-call-me 中文語音通知流程</title>
-  <desc id="desc">Agent 執行 CLI，Windows 合成中文，Asterisk 撥給 Linphone。使用者按 1，結果經 Asterisk 回傳 CLI。</desc>
+  <desc id="desc">Agent 執行 CLI，Windows 合成中文，Asterisk 撥給 Linphone。聽完通知後，依提示按 1 確認。Asterisk 最多等待 8 秒，CLI 回傳 acknowledged，按 1 為 true，其他按鍵或逾時為 false。</desc>
   <defs>
     <linearGradient id="bg" x2="1" y2="1">
       <stop stop-color="#101629"/><stop offset="1" stop-color="#212650"/>
@@ -33,14 +33,14 @@
   </g>
   <g class="sub">
     <text x="132" y="191">Agent 傳入文字</text><text x="377" y="191">本機合成中文</text>
-    <text x="622" y="191">撥號與播放</text><text x="867" y="191">接聽後按 1</text>
+    <text x="622" y="191">撥號與播放</text><text x="867" y="191">聽完通知後按 1</text>
   </g>
   <g stroke="#69e5b3" stroke-width="2.5" fill="none" marker-end="url(#back)">
     <path d="M867 211v27q0 14-14 14H632"/>
     <path d="M622 252H146q-14 0-14-14v-23"/>
   </g>
   <path d="M622 211v41" stroke="#69e5b3" stroke-width="2.5"/><circle cx="622" cy="252" r="5" fill="#69e5b3"/>
-  <rect x="235" y="228" width="284" height="48" rx="24" fill="#133c40"/>
-  <text x="377" y="259" style="font: bold 20px monospace;fill:#82f3c5">acknowledged = true</text>
+  <rect x="187" y="228" width="380" height="48" rx="24" fill="#133c40"/>
+  <text x="377" y="259" style="font: bold 20px monospace;fill:#82f3c5">acknowledged = true / false</text>
   <text x="745" y="243" style="font-size:18px;fill:#82f3c5">DTMF</text>
 </svg>
