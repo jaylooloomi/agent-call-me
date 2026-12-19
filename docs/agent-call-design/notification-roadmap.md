@@ -40,7 +40,7 @@ result = json.loads(p.stdout)
 
 Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受原版 bridge/hermescall_bridge 及獨立輸出目錄，核對原始雜湊後生成 api.py、calls.py。與 fixed_clip.py 一起部署至備份過的橋接套件，保留原配對與 secrets。部署環境為 ~/.local/share/dot-hermes-call-private，使用其 venv 和本機 18765 埠。啟動設定 AGENT_CLIP_PCMU=1 使單向播放優先使用 PCMU。--dry-run 不撥號。維護者的 -Probe 另需在 WSL 設定 AGENT_TURN_SECRET_FILE 和 AGENT_TURN_URL，僅限自有 TURN。
 
-測試在 gateway 執行 python -m unittest test_agent_call。2026-12-20 新 CLI 真機接通、音訊發送完畢，最近一次回報零丟包。先前 PCMU 已由本人確認出聲，本次 CLI 聽感另待確認。
+測試在 gateway 執行 python -m unittest test_agent_call。2026-12-20 同一 CLI、同一段中文與 PCMU 優先設定，兩通均接通並送完。第一通回報零丟包，本人確認無聲。第二通回報遺失 14 個封包，本人確認聽到「八、三、一」。已驗證可用，仍有間歇性無聲。下一步記錄實際協商的編碼與播放時序，對照手機端波形和真人聽感。不得以 sent 或丟包數判定聽見。
 
 ## 分階段交付與驗收
 
