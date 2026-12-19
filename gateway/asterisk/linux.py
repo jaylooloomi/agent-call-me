@@ -71,7 +71,11 @@ def setup():
         sys.exit("Expected a private configuration directory (0700).")
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pjsip", action="store_true")
+    backend = parser.add_mutually_exclusive_group()
+    backend.add_argument("--pjsip", dest="pjsip", action="store_true", default=True,
+                         help="Configure native PJSIP (default)")
+    backend.add_argument("--asterisk", dest="pjsip", action="store_false",
+                         help="Bind credentials to the Docker image for --backend sip")
     native = parser.parse_args().pjsip
     config = {"image": None if native else _image("agent-call-sip-lab:tts"),
               "caller": input("Caller username: ").strip(),

@@ -12,7 +12,8 @@ def main(argv=None, backends=None):
     parser = argparse.ArgumentParser(prog="agent-call-me", description="Call the configured Linphone owner once")
     parser.add_argument("message", nargs="?", help="message, or - to read UTF-8 stdin")
     parser.add_argument("--dry-run", action="store_true", help="validate speech without dialing")
-    parser.add_argument("--backend", default="sip", help="Linphone via sip (Asterisk) or pjsip (Linux)")
+    parser.add_argument("--backend", default="pjsip" if sys.platform == "linux" else "sip",
+                        help="Linphone via sip (Asterisk) or pjsip (Linux), default: %(default)s")
     args = parser.parse_args(argv)
     backend = backends.get(args.backend)
     if backend is None or args.message is None:

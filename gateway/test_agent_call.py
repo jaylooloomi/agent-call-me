@@ -1,5 +1,6 @@
 ﻿import io
 import json
+import sys
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
@@ -7,6 +8,16 @@ from agent_call import main
 
 
 class CliTests(unittest.TestCase):
+    def test_platform_defaults_and_override(self):
+        for platform, flags, expected in (("linux", [], "pjsip"), ("win32", [], "sip"),
+                                          ("linux", ["--backend", "sip"], "sip")):
+            backends = {key: Mock(return_value={"status": "ready"}) for key in ("sip", "pjsip")}
+            with patch.object(sys, "platform", platform), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main([*flags, "--dry-run", "test"], backends), 0)
+            self.assertEqual(json.loads(out.getvalue())["backend"], expected)
+            backends[expected].assert_called_once_with("test", True)
+            self.assertEqual(sum(b.call_count for b in backends.values()), 1)
+
     def invoke(self, *args, backend):
         out = io.StringIO()
         with redirect_stdout(out):

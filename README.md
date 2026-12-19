@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/agent-call-design/badges.svg" width="690" alt="Windows / Linux、Python 3.10+、Docker、Asterisk、Linphone SIP、iPhone 實測">
+  <img src="docs/agent-call-design/badges.svg" width="690" alt="Windows / Linux、Python 3.10+、PJSIP、Asterisk、Linphone SIP、iPhone 實測">
 </p>
 
 <p align="center">
@@ -36,6 +36,8 @@
 
 兩個 Skill 都在專案的 `.agents/skills/`。若 Agent 沒有自動載入，可請它直接讀取對應的 `SKILL.md`。從其他專案調用時，請提供該檔案的完整路徑。
 
+Linux 預設使用 **PJSIP**，免 Docker。Windows 預設使用 **Asterisk**。Linux 如需沿用 Asterisk，設定時加 `--asterisk`，每次呼叫加 `--backend sip`。
+
 **預設使用 Edge TTS 台灣女聲 `zh-TW-HsiaoChenNeural`。** 正文與按鍵提示會傳至 Microsoft 合成，包含 `--dry-run`。請勿輸入敏感資訊。若合成失敗，CLI 會回傳 `validation_failed` 和 `stage=tts`，不會撥號。離線合成請在 PowerShell 設定 `$env:AGENT_CALL_TTS="offline"`（需 Microsoft Hanhan Desktop），或在 Linux 執行 `export AGENT_CALL_TTS=offline`（需 espeak-ng 和 sox）。設為 `edge` 可切回預設。
 
 ```powershell
@@ -49,10 +51,10 @@ agent-call-me "測試全部通過，可以查看部署報告了。"
 <a id="flow"></a>
 ## 從一段文字到一通來電
 
-![Agent 將文字交給 CLI，Windows 或 Linux 合成語音，Asterisk 撥給 Linphone，按鍵 1 經 Asterisk 回傳確認](docs/agent-call-design/linphone-flow.svg)
+![Agent 將文字交給 CLI，Windows 或 Linux 合成語音，PJSIP 或 Asterisk 撥給 Linphone，按鍵 1 回傳確認](docs/agent-call-design/linphone-flow.svg)
 
 1. **Agent 準備訊息。** 傳入最長 35 秒的中文播報內容。收話帳號已預先綁定，Agent 不必知道密碼。
-2. **電腦撥號。** Windows 或 Linux 預設透過 Edge TTS 合成語音，Docker 中的 Asterisk 透過 SIP 撥給手機上的 Linphone。
+2. **電腦撥號。** Windows 或 Linux 預設透過 Edge TTS 合成語音，再由 PJSIP 或 Asterisk 透過 SIP 撥給手機上的 Linphone。
 3. **你接聽。** 接通後等待約 2 秒開始播報。聽到「收到通知，請按一確認」後，打開通話鍵盤按 **1**。提示結束後最多等 8 秒，系統只讀取一個按鍵。
 4. **Agent 收到結果。** CLI 回傳 JSON，讓 Agent 區分播放完成與按鍵確認。結果不明時不自動重撥。
 
@@ -78,27 +80,27 @@ agent-call-me "測試全部通過，可以查看部署報告了。"
 | --- | --- |
 | Windows 主機 | Windows PowerShell 5.1、Windows Python 3.10 以上、可連線至 Edge TTS |
 | Linux 主機 | Python 3.10 以上、可連線至 Edge TTS |
-| Docker | Linux 直接執行，Windows 可從名為 `Ubuntu` 的 WSL 發行版執行 Docker |
+| Docker | 只有 Asterisk 需要。Windows 從名為 `Ubuntu` 的 WSL 發行版執行 Docker |
 | Linphone | 兩個由你控制的 [Linphone 帳號](https://subscribe.linphone.org/)，一個給電腦撥出，另一個登入手機收話。手機需允許通知和來電。 |
 
 使用官方 Linphone App 即可接聽，不需自行編譯 iOS App。請使用官方帳號收話，第三方 SIP 帳號有[手機推播限制](https://www.linphone.org/en/faq/)。
 
-### Linux 免 Docker 測試版（PJSIP）
+### Linux 預設安裝（PJSIP，免 Docker）
 
-Linux 主機沒有 Docker 權限時，可用 PJSIP 直接撥給 Linphone。以下從專案根目錄執行，需有相容的 Python 套件、可寫的 `/dev/shm` 及系統 CA 憑證。已在 Ubuntu x86_64、Python 3.12 驗證本機音訊和按鍵 1，iPhone 收到來電並響鈴，另一次接聽測試中使用者確認聽到語音，PJSIP 收到按鍵 1。
+Linux 預設用 PJSIP 直接撥給 Linphone。以下從專案根目錄執行，需有相容的 Python 套件、可寫的 `/dev/shm` 及系統 CA 憑證。已在 Ubuntu x86_64、Python 3.12 驗證本機音訊和按鍵 1，iPhone 收到來電並響鈴，另一次接聽測試中使用者確認聽到語音，PJSIP 收到按鍵 1。
 
 ```bash
 python3 -m venv ~/.venvs/agent-call-me
 source ~/.venvs/agent-call-me/bin/activate
-python -m pip install './gateway[pjsip]'
-agent-call-me --backend pjsip --dry-run '你好，這是中文語音測試。'
+python -m pip install ./gateway
+agent-call-me --dry-run '你好，這是中文語音測試。'
 ```
 
-模擬使用本機 SIP 收話端，不讀帳密。真機需能以 TLS 連到 `sip.linphone.org:5061` 並收發 UDP 語音。模擬通過後，若尚未設定帳號，請本人在私人終端執行 `python -m agent_sip.linux --pjsip`，輸入主叫、手機帳號名稱與主叫密碼。這會覆寫下節的明文設定檔，沒有 Docker 映像綁定。已有 Linux 帳密時可沿用，不必重設。使用 systemd 憑證時只需 `caller`、`owner`、`password`。
+模擬使用本機 SIP 收話端，不讀帳密。真機需能以 TLS 連到 `sip.linphone.org:5061` 並收發 UDP 語音。模擬通過後，若尚未設定帳號，請本人在私人終端執行 `python -m agent_sip.linux`，輸入主叫、手機帳號名稱與主叫密碼。這會建立或覆寫明文設定檔 `~/.config/agent-call-me/owner.json`（0600），沒有 Docker 映像綁定。已有 Linux 帳密時可沿用，不必重設。使用 systemd 憑證時只需 `caller`、`owner`、`password`。
 
-取得撥號授權後，用 `agent-call-me --backend pjsip '你好，這是來電測試。'` 撥一次。省略 `--backend pjsip` 仍會使用 Asterisk。若回傳 `unknown`，不要自動重撥。
+取得撥號授權後，用 `agent-call-me '你好，這是來電測試。'` 撥一次。亦可明確指定 `--backend pjsip`。若回傳 `unknown`，不要自動重撥。
 
-### Linux 安裝與設定
+### Linux 選用 Asterisk
 
 以下以 Ubuntu 為例，在可執行 Docker 的可信任帳戶下，從專案根目錄操作。Windows 使用者請跳到下一節。
 
@@ -108,14 +110,14 @@ python3 -m venv ~/.venvs/agent-call-me
 source ~/.venvs/agent-call-me/bin/activate
 python -m pip install ./gateway
 docker build -t agent-call-sip-lab:tts ./gateway/asterisk
-agent-call-me --dry-run '你好，這是中文語音測試。'
+agent-call-me --backend sip --dry-run '你好，這是中文語音測試。'
 ```
 
-確認回傳 `ready` 後，在自己的互動式終端執行 `python -m agent_sip.linux`。依序輸入主叫帳號、手機帳號（只填 @ 前的名稱）和主叫 SIP 密碼。這會建立或替換 `~/.config/agent-call-me/owner.json`，綁定目前映像 ID，不會撥號。**此檔為明文**，目錄權限 0700，檔案 0600，僅適用於可信任的私人帳戶。請勿貼到聊天、提交到 Git 或沿用 Windows 的 DPAPI 檔案。
+確認回傳 `ready` 後，在自己的互動式終端執行 `python -m agent_sip.linux --asterisk`。依序輸入主叫帳號、手機帳號（只填 @ 前的名稱）和主叫 SIP 密碼。這會建立或替換 `~/.config/agent-call-me/owner.json`，綁定目前映像 ID，不會撥號。**此檔為明文**，目錄權限 0700，檔案 0600，僅適用於可信任的私人帳戶。請勿貼到聊天、提交到 Git 或沿用 Windows 的 DPAPI 檔案。
 
 雲端服務可用 systemd 的 `LoadCredentialEncrypted=owner.json:…` 提供含 `caller`、`owner`、`password`、`image` 的 JSON。映像 ID 用 `docker image inspect --format '{{.Id}}' agent-call-sip-lab:tts` 取得。設定了 `CREDENTIALS_DIRECTORY` 時，CLI 只讀該目錄的 `owner.json`，須由執行帳戶持有，群組和其他人不可存取。重建映像後更新綁定。Agent 可直接使用虛擬環境中 CLI 的完整路徑。
 
-確認手機已登入並鎖屏後，使用上方快速開始的真機指令。若收到 `validation_failed`，檢查語音長度、工具、Docker 映像及設定檔權限。
+確認手機已登入並鎖屏後，執行 `agent-call-me --backend sip '你好，這是來電測試。'`。若收到 `validation_failed`，檢查語音長度、工具、Docker 映像及設定檔權限。
 
 ### 2. Windows 建置並在本機試跑
 
@@ -150,7 +152,7 @@ agent-call-me --dry-run "中文語音測試"
   "media": "playback_completed",
   "acknowledged": true,
   "audible_confirmed": false,
-  "backend": "sip"
+  "backend": "pjsip"
 }
 ```
 

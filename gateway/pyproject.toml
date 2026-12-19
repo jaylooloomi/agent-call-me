@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-call-me"
-version = "0.3.0"
-dependencies = ["edge-tts>=7.4.2,<8", "miniaudio>=1.61,<2"]
+version = "0.4.0"
+dependencies = ["edge-tts>=7.4.2,<8", "miniaudio>=1.61,<2",
+                "pjsua2-python==2.15.1.post1; sys_platform == 'linux'"]
 requires-python = ">=3.10"
 
 [project.optional-dependencies]
