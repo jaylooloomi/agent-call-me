@@ -66,3 +66,9 @@ Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受
 4. 用本人授權的鎖屏及前景來電分別記錄 render_confirmed、提示音及中文聽感。若有確認仍無聲，須在裝置端檢查路由、解碼後音量與中斷紀錄。尚未完成此驗收。
 
 維護者可用橋接 venv 執行 test_startup.py <hermescall_bridge 目錄> 及 test_local.py <hermescall_bridge 目錄> <原版固定 WAV>。測試涵蓋延遲回報、缺少回報、錯誤裝置與通話、正常播放、取消和重連，不撥真機。
+
+## 實驗分支 experiment/hermes-native-sendrecv
+
+通知改用 Hermes 原生 sendrecv 和預設編碼排序，忽略舊的 AGENT_CLIP_PCMU 設定。手機可能傳送麥克風封包。橋接使用 aiortc 1.15.0 的 receiver._enabled 在解碼前丟棄，不開啟對話、錄音或辨識。此為內部欄位，升級須重新驗證。只還原協商，保留提示音及播放流程。實驗版僅接受協商出 sendrecv 的來電通知。
+
+本機 WebRTC 測試驗證模擬手機發送音訊、橋接停用接收、通知可解碼及重連。私人 TURN 測試通過。2026-12-20 真機一次接通，Opus，約 3.05 秒開始播報，接收回報丟失 1 包。官方 App 無 render-v1 確認，需另核對聽感。

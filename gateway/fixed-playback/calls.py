@@ -391,12 +391,6 @@ class CallManager:
         call.pc = pc
         sender = pc.addTrack(ForwardTrack(call.out))
         fixed = call.ring is not None and call.ring.clip is not None
-        if fixed:
-            import os
-            if os.getenv("AGENT_CLIP_PCMU") == "1":
-                tx = next(t for t in pc.getTransceivers() if t.sender is sender)
-                codecs = sender.getCapabilities("audio").codecs
-                tx.setCodecPreferences(sorted(codecs, key=lambda c: c.mimeType.lower() != "audio/pcmu"))
 
         @pc.on("track")
         def on_track(track: Any) -> None:
@@ -418,12 +412,16 @@ class CallManager:
                 await self.end(call.call_id, notify=pc.connectionState == "failed")
 
         await pc.setRemoteDescription(RTCSessionDescription(sdp=sdp, type="offer"))
-        if fixed:
-            for t in pc.getTransceivers():
-                t.direction = "sendonly" if t.sender is sender else "inactive"
         await pc.setLocalDescription(await pc.createAnswer())
-        if fixed and not any(t.sender is sender and t.currentDirection == "sendonly" for t in pc.getTransceivers()):
-            raise ProtocolError("missing sendonly audio")
+        if fixed:
+            # aiortc sets _enabled from the negotiated direction during setLocalDescription.
+            # Keep the native wire direction but drop inbound RTP before decode.
+            for t in pc.getTransceivers():
+                if not hasattr(t.receiver, "_enabled"):
+                    raise ProtocolError("receiver discard unavailable")
+                t.receiver._enabled = False
+            if not any(t.sender is sender and t.currentDirection == "sendrecv" for t in pc.getTransceivers()):
+                raise ProtocolError("missing sendrecv audio")
         return prefer_constant_bitrate(pc.localDescription.sdp)
 
     def _begin_conversation(self, call: ActiveCall) -> None:

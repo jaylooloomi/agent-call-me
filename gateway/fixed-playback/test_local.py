@@ -56,7 +56,8 @@ async def test(mode):
             if np.max(np.abs(f.to_ndarray().astype(np.int32)))>100: n[1]+=1
     async def offer():
         pc=RTCPeerConnection(RTCConfiguration(iceServers=[]))
-        pc.addTransceiver("audio",direction="sendrecv")
+        from aiortc import AudioStreamTrack
+        pc.addTrack(AudioStreamTrack())
         @pc.on('track')
         def on_track(t):
             receivers.append(asyncio.create_task(drain(t)))
@@ -64,9 +65,10 @@ async def test(mode):
         await m._on_offer(dev,dict(call_id=ring.call_id,sdp=pc.localDescription.sdp,stt='device',
                                   playout='render-v1' if mode=='normal' else None))
         a=m._send.await_args.args[1]
-        assert a['type']=='answer' and 'a=sendonly' in a['sdp'] and 'a=sendrecv' not in a['sdp']
+        assert a['type']=='answer' and 'a=sendrecv' in a['sdp'] and 'a=sendonly' not in a['sdp']
         assert m.active.inbound is None and m.active.conversation is None and not m.active.device_stt
         await pc.setRemoteDescription(RTCSessionDescription(sdp=a['sdp'],type='answer'))
+        assert all(not t.receiver._enabled for t in m.active.pc.getTransceivers())
         return pc
     pc=await offer()
     if mode=='normal':
@@ -82,6 +84,9 @@ async def test(mode):
             await asyncio.sleep(.05)
     await asyncio.sleep(.5)
     call=m.active
+    assert any(s.type=="outbound-rtp" and s.packetsSent>0 for s in (await pc.getStats()).values())
+    assert not any(s.type=="inbound-rtp" for s in (await call.pc.getStats()).values())
+    assert all(not t.receiver._enabled for t in call.pc.getTransceivers())
     assert 0 < call.out.buffered_seconds < 9.12, (pc.connectionState,call.out.buffered_seconds)
     if mode=='cancel':
         await m._on_hangup(dev,{'call_id':ring.call_id})
