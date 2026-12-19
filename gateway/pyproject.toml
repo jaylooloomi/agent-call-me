@@ -3,21 +3,20 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-call-local"
-version = "0.1.0"
+name = "agent-call-me"
+version = "0.2.0"
 requires-python = ">=3.10"
 
 [project.scripts]
+agent-call-me = "agent_call:main"
 agent-call = "agent_call:main"
 
 [tool.setuptools]
 py-modules = ["agent_call"]
-packages = ["agent_hermes", "agent_sip"]
+packages = ["agent_sip"]
 
 [tool.setuptools.package-dir]
-agent_hermes = "fixed-playback"
 agent_sip = "asterisk"
 
 [tool.setuptools.package-data]
-agent_hermes = ["Speak-Call.ps1", "LICENSE.hermes"]
 agent_sip = ["Speak-Linphone.ps1", "Save-Linphone.ps1"]

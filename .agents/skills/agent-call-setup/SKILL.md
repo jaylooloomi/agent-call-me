@@ -1,13 +1,13 @@
 ---
 name: agent-call-setup
-description: 引導初次使用 call-agents-research 的使用者完成 Windows 上 Asterisk、Linphone 與 agent-call SIP 中文來電設定，亦適用於換機、接續安裝與首次鎖屏驗收。日常撥號、批次通知或 Hermes 開發不需使用。
+description: 引導初次使用 agent-call-me 的使用者完成 Windows 上 Asterisk、Linphone 與 agent-call-me SIP 中文來電設定，亦適用於換機、接續安裝與首次鎖屏驗收。日常撥號或批次通知不需使用。
 ---
 
-# Agent Call 初次設定
+# Agent Call Me 初次設定
 
 用使用者的語言一次帶一個步驟。Agent 負責檢查、安裝與測試。只有需要本人操作手機、註冊、輸入密碼或決定是否撥號時才停下。沿用已提供的資料與授權。使用者只要試跑時，完成本機模擬即可，不必註冊或撥號。
 
-從專案根目錄，以同一位可信任的 Windows 使用者執行。參考 [SIP 後端說明](../../../gateway/asterisk/README.md)。本流程不依賴 Hermes，不用自行編譯 iOS。不要沿用開發者的帳號、路徑、驗收結果或撥號授權。
+從專案根目錄，以同一位可信任的 Windows 使用者執行。參考 [SIP 後端說明](../../../gateway/asterisk/README.md)。本流程只支援 Linphone，不用自行編譯 iOS。不要沿用開發者的帳號、路徑、驗收結果或撥號授權。
 
 ## 1. 先檢查，從缺少的步驟接續
 
@@ -43,7 +43,7 @@ $cli = $state.cli
 & $cli --backend sip --dry-run '你好，這是本機中文語音測試。'
 ```
 
-虛擬環境移除 --user，改用其 Scripts 下的 agent-call.exe。若 dry-run 不認得 sip，檢查是否裝到舊版或不同 Python。成功需結束碼 0、JSON backend=sip 且 status=ready。這只驗證語音合成和本機 SIPp 模擬。失敗可直接執行 gateway/asterisk/Speak-Linphone.ps1 -Text '測試中文語音'，不加 -Call，區分語音、容器或 RTP 問題。
+虛擬環境移除 --user，改用其 Scripts 下的 agent-call-me.exe。若 dry-run 不認得 sip，檢查是否裝到舊版或不同 Python。成功需結束碼 0、JSON backend=sip 且 status=ready。這只驗證語音合成和本機 SIPp 模擬。失敗可直接執行 gateway/asterisk/Speak-Linphone.ps1 -Text '測試中文語音'，不加 -Call，區分語音、容器或 RTP 問題。
 
 ## 3. 確認收話手機與主叫帳號
 
@@ -67,16 +67,16 @@ $window = Start-Process "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.
 
 ## 5. 真機驗收
 
-初次設定本身不等於同意撥號。若尚未授權，詢問「現在可以鎖屏接一通中文測試電話嗎？」若已有明確授權且使用者已準備好就繼續。先告知驗證數字，讓本人將 App 放到背景並鎖屏，不強制結束 App。使用當次指定的短句或以下範例，合成上限 35 秒。
+初次設定本身不等於同意撥號。若尚未授權，詢問「現在可以鎖屏接一通中文測試電話嗎？」若已有明確授權且使用者已準備好就繼續。先告知驗證數字及聽到提示後按 1 的操作，讓本人將 App 放到背景並鎖屏，不強制結束 App。使用當次指定的短句或以下範例，合成上限 35 秒。
 
 ```powershell
 & $cli --backend sip '你好，這是中文來電測試。驗證數字是七、二、五。'
 ```
 
-務必指定 --backend sip，否則可能走 Hermes。每次執行會撥一通。只做已授權的次數。逾時、unknown、未接或無輸出時，不自動重撥或改用其他後端。
+只支援 Linphone，--backend sip 可省略。每次執行會撥一通。只做已授權的次數。逾時、unknown、未接或無輸出時，不自動重撥或改用其他後端。
 
 ## 6. 回報和交接
 
-status=sent 與 media=playback_completed 只表示交換機播放完成。詢問「鎖屏時有響嗎？接起來有聽清楚開頭和驗證數字嗎？」本人確認後才分別標記鎖屏和聽感通過。沒響先查帳號、手機註冊與推播。響了無聲則查音量、輸出路由、媒體網路與 SRTP。
+status=sent 與 media=playback_completed 只表示交換機播放完成。請本人聽到提示後用通話鍵盤按 1，只有 acknowledged=true 才算按鍵驗收通過。詢問「鎖屏時有響嗎？接起來有聽清楚開頭和驗證數字嗎？」本人確認後才分別標記鎖屏和聽感通過。沒響先查帳號、手機註冊與推播。響了無聲則查音量、輸出路由、媒體網路與 SRTP。
 
-回報環境、模擬、鎖屏、聽感與未完成原因。提供日常用法 agent-call --backend sip "訊息"，提醒執行即撥號。中途停止時說明下次從哪一步繼續，不記錄個資。
+回報環境、模擬、鎖屏、聽感與未完成原因。提供日常用法 agent-call-me "訊息"，提醒執行即撥號。中途停止時說明下次從哪一步繼續，不記錄個資。

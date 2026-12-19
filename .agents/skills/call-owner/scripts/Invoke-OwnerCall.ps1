@@ -8,12 +8,12 @@ if ([string]::IsNullOrWhiteSpace($Message)) { throw 'Empty message' }
 if ($Call -and !(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'AgentCallSip\owner.json') -PathType Leaf)) {
     throw 'SIP profile missing. Use agent-call-setup.'
 }
-$command = Get-Command agent-call.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$command = Get-Command agent-call-me.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($command) {
     $cli = $command.Source
 } else {
-    $matchesFound = @(Get-ChildItem -Path "$env:APPDATA\Python\Python*\Scripts\agent-call.exe" -File -ErrorAction SilentlyContinue)
-    if ($matchesFound.Count -ne 1) { throw 'Cannot identify a unique agent-call CLI. Use agent-call-setup.' }
+    $matchesFound = @(Get-ChildItem -Path "$env:APPDATA\Python\Python*\Scripts\agent-call-me.exe" -File -ErrorAction SilentlyContinue)
+    if ($matchesFound.Count -ne 1) { throw 'Cannot identify a unique agent-call-me CLI. Use agent-call-setup.' }
     $cli = $matchesFound[0].FullName
 }
 $arguments = @('--backend','sip')

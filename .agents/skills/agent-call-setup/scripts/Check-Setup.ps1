@@ -28,7 +28,7 @@ foreach ($exe in @('python.exe','py.exe') + @(Get-ChildItem "$env:SystemDrive\Py
         $paths = & $app.Source -I -c "import sys,sysconfig; assert sys.version_info >= (3,10); print(sys.executable); print(sysconfig.get_path('scripts','nt_user'))" 2>$null
         if ($LASTEXITCODE -ne 0) { continue }
         $info.python = $paths[0]
-        $cli = Join-Path $paths[1] 'agent-call.exe'
+        $cli = Join-Path $paths[1] 'agent-call-me.exe'
         if (Test-Path $cli) { $info.cli = $cli }
         & $info.python -c "import sys; sys.path.pop(0); import agent_sip,agent_call" 2>$null
         $info.sipAdapter = $LASTEXITCODE -eq 0
@@ -45,6 +45,11 @@ if (Test-Path $wsl) {
             if ($info.docker) {
                 $id = & $wsl -d Ubuntu -e docker image inspect agent-call-sip-lab:tts --format '{{.Id}}' 2>$null
                 $info.image = $LASTEXITCODE -eq 0 -and $id -match '^sha256:[a-f0-9]{64}$'
+                if ($info.image) {
+                    $info.image = $false
+                    $labels = & $wsl -d Ubuntu -e docker image inspect $id --format '{{json .Config.Labels}}' 2>$null
+                    $info.image = $LASTEXITCODE -eq 0 -and ($labels | ConvertFrom-Json).'agentcall.ack' -eq '1'
+                }
             }
         }
     } catch { }

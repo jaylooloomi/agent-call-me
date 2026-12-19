@@ -17,6 +17,8 @@ if ($Stored -and $Call) {
     $image=$config.image
     if ($image -notmatch '^sha256:[a-f0-9]{64}$') {throw 'Invalid image ID'}
 }
+$version=& "$env:WINDIR\System32\wsl.exe" -d Ubuntu -e docker image inspect $image --format '{{json .Config.Labels}}'
+if ($LASTEXITCODE -or ($version | ConvertFrom-Json).'agentcall.ack' -ne '1') {throw 'Rebuild the SIP image and update the saved image binding before dialing'}
 if (-not $Text -or -not $Text.Trim()) {throw 'Empty message'}
 Add-Type -AssemblyName System.Speech
 $voice=New-Object System.Speech.Synthesis.SpeechSynthesizer
@@ -29,7 +31,14 @@ try {
     $voice.SetOutputToNull()
     if ($stream.Length -lt 320 -or $stream.Length -gt 560000) {throw 'Speech must be within 35 seconds'}
     $clip=[Convert]::ToBase64String($stream.ToArray())
-    Write-Host ('Chinese speech ready: {0:N2} seconds' -f ($stream.Length/16000))
+    $duration=$stream.Length/16000
+    $stream.SetLength(0)
+    $stream.Position=0
+    $voice.SetOutputToAudioStream($stream,$format)
+    $voice.Speak('收到通知，請按一確認。')
+    $voice.SetOutputToNull()
+    $clip=[Convert]::ToBase64String($stream.ToArray())+"`n"+$clip
+    Write-Host ('Chinese speech ready: {0:N2} seconds' -f $duration)
 } finally {
     $voice.Dispose()
     $stream.Dispose()

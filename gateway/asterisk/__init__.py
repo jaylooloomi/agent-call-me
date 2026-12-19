@@ -18,4 +18,10 @@ def notify(text, dry_run):
         return {"status": "validation_failed" if dry_run else "unknown", "retry": False}
     if dry_run:
         return {"status": "ready"}
-    return {"status": "sent", "media": "playback_completed", "audible_confirmed": False}
+    lines = run.stdout.splitlines()
+    yes = b"ACK_CONFIRMED" in lines
+    no = b"ACK_UNCONFIRMED" in lines
+    if yes == no:
+        return {"status": "unknown", "retry": False}
+    return {"status": "sent", "media": "playback_completed",
+            "acknowledged": yes, "audible_confirmed": False}

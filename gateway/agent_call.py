@@ -1,19 +1,17 @@
 """Local one-way notification CLI. Backends implement notify(text, dry_run)."""
 import argparse
 import json
-import os
 import sys
 
 
 def main(argv=None, backends=None):
     if backends is None:
-        from agent_hermes import notify
         from agent_sip import notify as sip_notify
-        backends = {"hermes": notify, "sip": sip_notify}
-    parser = argparse.ArgumentParser(prog="agent-call", description="Notify the paired owner once")
+        backends = {"sip": sip_notify}
+    parser = argparse.ArgumentParser(prog="agent-call-me", description="Call the configured Linphone owner once")
     parser.add_argument("message", nargs="?", help="message, or - to read UTF-8 stdin")
     parser.add_argument("--dry-run", action="store_true", help="validate speech without dialing")
-    parser.add_argument("--backend", default=os.getenv("AGENT_CALL_BACKEND", "hermes"))
+    parser.add_argument("--backend", default="sip", help="Only sip (Linphone) is supported")
     args = parser.parse_args(argv)
     backend = backends.get(args.backend)
     if backend is None or args.message is None:

@@ -1,6 +1,6 @@
 ﻿# Asterisk → Linphone 鎖屏來電實驗
 
-第一階段只測一次來電。接聽後等待兩秒掛斷，沒有語音。沒有變更 Hermes、開放主機連接埠或設定自動重撥。
+第一階段只測一次來電。接聽後等待兩秒掛斷，沒有語音。不開放主機連接埠，也不自動重撥。
 
 [Linphone FAQ](https://www.linphone.org/en/faq/) 說明一般第三方 SIP 帳號沒有手機推播。用官方 Linphone 帳號在 iPhone 接聽，另準備一個本人控制的 Linphone 主叫帳號供 Asterisk 使用。主叫帳號使用 SIP 密碼。這是測試架構選擇，尚未證實官方服務會接受此撥出模式。
 
@@ -23,7 +23,7 @@ printf 'testsender\ntestowner\nfixture\n' | docker run --rm -i --tmpfs /tmp --tm
 
 ## 第二階段 · 中文語音
 
-在 gateway/asterisk 目錄執行。Windows PowerShell 使用 Hanhan Desktop 合成 8 kHz、16 位元、單聲道 PCM，最長 35 秒。主叫密碼在本機遮蔽輸入，只經標準輸入傳入一次性容器，音訊和 SIP 設定位於 tmpfs。接聽後等兩秒再播放，播完多留一秒。舊的 Test-Linphone.cmd 只測響鈴。
+在 gateway/asterisk 目錄執行。Windows PowerShell 使用 Hanhan Desktop 合成 8 kHz、16 位元、單聲道 PCM，最長 35 秒。主叫密碼在本機遮蔽輸入，只經標準輸入傳入一次性容器，音訊和 SIP 設定位於 tmpfs。接聽後等兩秒再播放，播完後提示按 1，等待按鍵最多 8 秒。舊的 Test-Linphone.cmd 只測響鈴。
 
 ```powershell
 wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .
@@ -42,10 +42,10 @@ wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .
 ```powershell
 .\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
 python -m pip install --user --no-build-isolation --no-deps ..
-agent-call --backend sip --dry-run "中文語音測試"
-agent-call --backend sip "你的任務已經完成"
+agent-call-me --dry-run "中文語音測試"
+agent-call-me "你的任務已經完成"
 ```
 
-密碼使用 Windows DPAPI 加密，設定在 %LOCALAPPDATA%\AgentCallSip\owner.json，該目錄限制目前使用者存取。帳號、目標與映像 ID 為明文。解密後僅在撥號時經標準輸入交給本機 Docker，設定和音訊在 tmpfs。不要把帳密寫入命令列。刪除 owner.json 可停用已存設定。重建映像後需重新設定。dry-run 不讀帳密，只做 SIPp 模擬。sent 表示 Asterisk 完成播放，不能證明手機實際出聲。unknown 不自動重試。Hermes 仍為預設後端。
+密碼使用 Windows DPAPI 加密，設定在 %LOCALAPPDATA%\AgentCallSip\owner.json，該目錄限制目前使用者存取。帳號、目標與映像 ID 為明文。解密後僅在撥號時經標準輸入交給本機 Docker，設定和音訊在 tmpfs。不要把帳密寫入命令列。刪除 owner.json 可停用已存設定。重建映像後需重新設定。dry-run 不讀帳密，只做 SIPp 模擬。sent 表示 Asterisk 完成播放，不能證明手機實際出聲。unknown 不自動重試。只支援 Linphone。只有 acknowledged=true 表示收到按鍵 1。
 
 2026-12-20 台北時間，透過已安裝的 CLI 和本機加密設定連續撥出五次。CLI 起訖依序為 02:43:54–02:44:18、02:44:48–02:45:20、02:45:50–02:46:14、02:46:44–02:47:07、02:47:37–02:48:02。每次結束後間隔 30 秒。五次均收到 playback_completed，本人確認 iPhone 五通均聽到中文語音（5/5）。本輪驗收通過，尚未驗證長期穩定性或 Android。
