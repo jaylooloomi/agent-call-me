@@ -160,4 +160,4 @@ agent-call-me --dry-run "中文語音測試"
 | iPhone 按鍵確認（另測一通） | 播放完成，收到按鍵 **1**，CLI 回傳 `acknowledged=true` |
 | 模擬手機按 1、按 2 或不按鍵 | 只有按 1 回傳確認 |
 
-以上為 Windows 驗收紀錄。另以 WSL Ubuntu 搭配 Edge TTS 台灣女聲撥打 iPhone，使用者確認聽到語音，系統收到按鍵 1。接聽前的響鈴聲仍待確認。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
+以上為 Windows 驗收紀錄。另以 WSL Ubuntu 搭配 Edge TTS 台灣女聲撥打 iPhone，使用者確認接聽前有鈴聲、接聽後聽到中文語音，系統收到按鍵 1。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
