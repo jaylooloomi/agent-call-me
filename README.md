@@ -54,4 +54,13 @@ agent-call-me "部署完成，請查看測試報告。"
 
 ## 驗證紀錄
 
-已由本人確認 iPhone 鎖屏響鈴及連續五通中文播報有聲。按鍵功能已驗證模擬手機按 1、按 2、未按鍵三種情況，仍待真機驗證。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
+**iPhone 真機已通過按 1 確認測試。** 2026-12-20，Asterisk 播完中文通知後收到按鍵 1，CLI 回傳 `acknowledged=true`。
+
+| 測試項目 | 結果 |
+| --- | --- |
+| iPhone 鎖屏來電 | 本人確認鎖屏時響鈴 |
+| iPhone 連續五通中文播報 | 每通結束後間隔 30 秒，本人確認 5/5 都有聲音 |
+| iPhone 按鍵確認（另測一通） | 播放完成，收到按鍵 1 |
+| 模擬手機按 1、按 2 或不按鍵 | 只有按 1 回傳確認 |
+
+Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。

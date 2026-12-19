@@ -33,7 +33,7 @@ wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .
 ```
 
 預設模式只撥容器內的 SIPp。2026-12-20 本機 11.74 秒測試收齊 586 個 PCMU 音訊幀，其中 329 幀超過音量門檻。Playback 成功只代表 Asterisk 完成播放，真機聽感需另行確認。
-首次真機中文測試程序正常結束，本人確認 iPhone 有聲。單次驗收通過，尚未驗證多次播放穩定性。
+首次真機中文測試程序正常結束，本人確認 iPhone 有聲。後續連續五通與按鍵確認的結果見下方紀錄。
 
 ## 通用 CLI 與本機帳密
 
@@ -49,3 +49,13 @@ agent-call-me "你的任務已經完成"
 密碼使用 Windows DPAPI 加密，設定在 %LOCALAPPDATA%\AgentCallSip\owner.json，該目錄限制目前使用者存取。帳號、目標與映像 ID 為明文。解密後僅在撥號時經標準輸入交給本機 Docker，設定和音訊在 tmpfs。不要把帳密寫入命令列。刪除 owner.json 可停用已存設定。重建映像後需重新設定。dry-run 不讀帳密，只做 SIPp 模擬。sent 表示 Asterisk 完成播放，不能證明手機實際出聲。unknown 不自動重試。只支援 Linphone。只有 acknowledged=true 表示收到按鍵 1。
 
 2026-12-20 台北時間，透過已安裝的 CLI 和本機加密設定連續撥出五次。CLI 起訖依序為 02:43:54–02:44:18、02:44:48–02:45:20、02:45:50–02:46:14、02:46:44–02:47:07、02:47:37–02:48:02。每次結束後間隔 30 秒。五次均收到 playback_completed，本人確認 iPhone 五通均聽到中文語音（5/5）。本輪驗收通過，尚未驗證長期穩定性或 Android。
+
+## iPhone 真機按鍵確認
+
+2026-12-20，透過 `$call-owner` 另撥一通 Linphone 來電。Asterisk 播放完成並收到按鍵 1，CLI 以結束碼 0 回傳以下結果。
+
+```json
+{"status":"sent","media":"playback_completed","acknowledged":true,"audible_confirmed":false,"backend":"sip"}
+```
+
+`acknowledged` 記錄對方是否按 1。`audible_confirmed` 仍為 false，因為系統無法直接驗證手機喇叭是否出聲。按 2 和未按鍵的情境目前只做過模擬測試。
