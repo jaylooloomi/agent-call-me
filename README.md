@@ -1,23 +1,90 @@
-﻿# agent-call-me
+<h1 align="center">agent-call-me</h1>
 
-讓 AI Agent 打電話給主人，用中文播報通知。接聽後按 **1**，Agent 就能收到確認。
+<p align="center">
+  <strong>讓 AI Agent 在工作完成時打電話給你。</strong><br>
+  鎖屏接聽中文語音通知，按 <b>1</b> 回覆「收到了」。
+</p>
 
-通話只支援 **Linphone**。Windows 在本機合成語音，透過 Docker 裡的 Asterisk 撥給預先設定的 Linphone 帳號。使用官方手機 App 就能接聽，不用自己編譯 App。
+<p align="center">
+  <img src="docs/agent-call-design/badges.svg" width="690" alt="Windows ???Python 3.10 ???Docker ? Asterisk?Linphone SIP?iPhone ????">
+</p>
 
-## 交給 Agent 設定
+<p align="center">
+  <a href="#quick-start">快速開始</a> ·
+  <a href="#flow">運作流程</a> ·
+  <a href="#install">手動安裝</a> ·
+  <a href="#receipt">按鍵確認</a> ·
+  <a href="#verification">真機驗證</a>
+</p>
 
-專案附帶兩個 Skill。若你的 Agent 沒自動載入，請它直接讀取對應的 SKILL.md。
+<p align="center">
+  <img src="docs/agent-call-design/ios-b-call-history.png" width="760" alt="原始 B 版 iPhone 設計稿，左側顯示 Agent 來電紀錄，右側顯示接聽與拒絕按鈕">
+  <br><sub>原始 B 版介面設計稿。實際來電由 Linphone 和手機系統顯示。</sub>
+</p>
 
-| 情境 | 可以這樣說 |
+<a id="quick-start"></a>
+## 快速開始
+
+把這句話交給正在跑測試的 Agent：
+
+> 請用 `$call-owner` 在測試結束後打電話給我。先說有沒有通過，若有失敗就念出第一個失敗項目，最後回報我是否按了 1。
+
+| 你要做的事 | 使用哪個 Skill |
 | --- | --- |
-| [初次設定](.agents/skills/agent-call-setup/SKILL.md) | 請用 `$agent-call-setup` 帶我完成 Linphone 設定，先模擬來電。 |
-| [日常通知](.agents/skills/call-owner/SKILL.md) | 請用 `$call-owner` 在測試跑完後打電話告訴我結果，回報我是否按 1 確認。 |
+| 第一次安裝或換電腦 | [`$agent-call-setup`](.agents/skills/agent-call-setup/SKILL.md) 會檢查環境、引導設定帳號，先模擬再經你同意撥號。 |
+| 已經設定好，要通知本人 | [`$call-owner`](.agents/skills/call-owner/SKILL.md) 會用已綁定的帳號撥一通，並回報按鍵結果。 |
 
+兩個 Skill 都在專案的 `.agents/skills/`。若 Agent 沒有自動載入，可請它直接讀取對應的 `SKILL.md`。從其他專案調用時，請提供該檔案的完整路徑。
+
+已安裝 CLI 的使用者也可以直接執行：
+
+```powershell
+# 本機模擬，手機不會響
+agent-call-me --dry-run "測試全部通過。"
+
+# 立即撥一通給本人
+agent-call-me "測試全部通過，可以查看部署報告了。"
+```
+
+<a id="flow"></a>
+## 從一段文字到一通來電
+
+![Agent 將文字交給 CLI，Windows 合成語音，Asterisk 撥給 Linphone，按鍵 1 經 Asterisk 回傳確認](docs/agent-call-design/linphone-flow.svg)
+
+1. **Agent 準備訊息。** 傳入最長 35 秒的中文播報內容。收話帳號已預先綁定，Agent 不必知道密碼。
+2. **電腦撥號。** Windows 在本機合成語音，Docker 中的 Asterisk 透過 SIP 撥給手機上的 Linphone。
+3. **你接聽。** 接通後等待約 2 秒開始播報。聽到「收到通知，請按一確認」後，打開通話鍵盤按 **1**。提示結束後最多等 8 秒，系統只讀取一個按鍵。
+4. **Agent 收到結果。** CLI 回傳 JSON，讓 Agent 區分播放完成與按鍵確認。結果不明時不自動重撥。
+
+<details>
+<summary>查看原始設計稿與早期架構</summary>
+
+下列設計保留最初的產品構想。目前只支援 Linphone，沒有另行發布自製手機 App。
+
+| [A · 極簡電話](docs/agent-call-design/ios-a-minimal-call.png) | [B · 來電紀錄](docs/agent-call-design/ios-b-call-history.png) | [C · 來電權限](docs/agent-call-design/ios-c-agent-controls.png) |
+| :---: | :---: | :---: |
+| ![極簡電話設計稿](docs/agent-call-design/ios-a-minimal-call.png) | ![來電紀錄設計稿](docs/agent-call-design/ios-b-call-history.png) | ![來電權限設計稿](docs/agent-call-design/ios-c-agent-controls.png) |
+
+[早期後端架構圖](docs/agent-call-design/backend-architecture.png) 保留供設計沿革參考。現行部署請依上方 Linphone 流程與下方安裝指引。
+
+</details>
+
+<a id="install"></a>
 ## 手動安裝
 
-準備 Windows PowerShell 5.1、Windows Python 3.10 以上、Microsoft Hanhan Desktop 中文語音，以及能從 WSL Ubuntu 使用的 Docker。主叫與手機收話各用一個本人控制的 [Linphone 帳號](https://subscribe.linphone.org/)。手機登入收話帳號，允許通知和來電。
+### 1. 準備電腦與手機
 
-在專案根目錄執行以下命令。若從舊版升級，先用同一個 Python 執行 `python -m pip uninstall agent-call-local`，使用全新工作目錄建置，避免舊的 build 快取被打包。
+| 位置 | 必要條件 |
+| --- | --- |
+| Windows 主機 | Windows PowerShell 5.1、Windows Python 3.10 以上、Microsoft Hanhan Desktop 台灣中文語音 |
+| Docker | 可從名為 `Ubuntu` 的 WSL 發行版執行 Docker |
+| Linphone | 兩個由你控制的 [Linphone 帳號](https://subscribe.linphone.org/)，一個給電腦撥出，另一個登入手機收話。手機需允許通知和來電。 |
+
+使用官方 Linphone App 即可接聽，不需自行編譯 iOS App。請使用官方帳號收話，第三方 SIP 帳號有[手機推播限制](https://www.linphone.org/en/faq/)。
+
+### 2. 建置並在本機試跑
+
+在專案根目錄使用 Windows PowerShell。從舊版升級時，先用同一個 Python 執行 `python -m pip uninstall agent-call-local`，並從乾淨的工作目錄建置，以免打包舊快取。
 
 ```powershell
 wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts ./gateway/asterisk
@@ -25,42 +92,52 @@ python -m pip install --user ./gateway
 agent-call-me --dry-run "中文語音測試"
 ```
 
-若找不到指令，執行 [環境檢查](.agents/skills/agent-call-setup/scripts/Check-Setup.ps1) 取得 CLI 完整路徑。模擬成功後，把以下兩個範例名稱換成自己的帳號名稱，不含網域。請在本機視窗輸入主叫 SIP 密碼。
+看到 `status=ready` 表示本機合成和模擬通話通過。若找不到指令，執行 [Check-Setup.ps1](.agents/skills/agent-call-setup/scripts/Check-Setup.ps1) 查看 CLI 完整路徑與缺少的環境設定。
+
+### 3. 綁定主叫與收話帳號
+
+把以下範例換成自己的帳號名稱，省略 `sip:` 和 `@sip.linphone.org`。在本機視窗輸入**主叫帳號**的 SIP 密碼，不要貼到聊天或寫入指令。
 
 ```powershell
 .\gateway\asterisk\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
 ```
 
-密碼由 Windows DPAPI 保護。設定綁定使用者及 Docker 映像 ID。更換映像後需重新綁定。只讓可信任的同帳戶程序執行。本機 Agent 不需要取得密碼或指定任意號碼。
+密碼由 Windows DPAPI 保護。設定綁定目前使用者和 Docker 映像 ID，更換映像後需重新綁定。只讓可信任的同帳戶程序使用。現在可以鎖定手機，用[快速開始](#quick-start)的真機指令測試。
 
-## 撥號與確認
+<a id="receipt"></a>
+## Agent 如何判斷通知已確認？
 
-下列指令會**立即撥出一通電話**。訊息最長 35 秒，接通後等兩秒開始播放。聽到確認提示後，用通話鍵盤按 1。其他按鍵、逾時或未完成的通話都不能算已確認。
+一次收到按鍵 1 的真機回傳範例：
 
-```powershell
-agent-call-me "部署完成，請查看測試報告。"
+```json
+{
+  "status": "sent",
+  "media": "playback_completed",
+  "acknowledged": true,
+  "audible_confirmed": false,
+  "backend": "sip"
+}
 ```
 
-舊指令 `agent-call` 和參數 `--backend sip` 仍可使用。動態文字可透過 `agent-call-me -` 的 UTF-8 標準輸入傳入。每次只撥一通，結果未明時不要自動重撥。
-
-| JSON 回傳 | 代表意義 |
+| 回傳值 | Agent 可回報的結果 |
 | --- | --- |
 | `status=ready` | 本機模擬通過，未撥真機 |
-| `status=sent` 且 `acknowledged=true` | Asterisk 播完通知並收到按鍵 1 |
-| `status=sent` 且 `acknowledged=false` | 已播完，未獲按鍵確認 |
-| `status=unknown` | 無法確認播放結果，可能已響鈴 |
+| `status=sent` 且 `acknowledged=true` | 已播完並收到按鍵 1 |
+| `status=sent` 且 `acknowledged=false` | 已播完，未收到按鍵確認 |
+| `status=unknown` | 可能已響鈴，無法確認結果，不自動重撥 |
 
-結束碼 0 包含已播放但未按鍵的情況。Agent 要判斷是否收到回覆，請檢查 `acknowledged`。按鍵不證明接聽者身分，不能用來批准敏感操作。
+**判斷是否收到回覆，請讀取 `acknowledged`。** 結束碼 0 也可能代表已播完但未按鍵。系統無法直接驗證手機喇叭有沒有出聲，因此即使收到按鍵，`audible_confirmed` 仍為 false。按鍵無法證明接聽者身分，不可用來核准敏感操作。
 
+動態文字可透過 `agent-call-me -` 的 UTF-8 標準輸入傳入。舊指令 `agent-call` 和參數 `--backend sip` 仍可使用。每次執行只撥一通。
+
+<a id="verification"></a>
 ## 驗證紀錄
-
-**iPhone 真機已通過按 1 確認測試。** 2026-12-20，Asterisk 播完中文通知後收到按鍵 1，CLI 回傳 `acknowledged=true`。
 
 | 測試項目 | 結果 |
 | --- | --- |
 | iPhone 鎖屏來電 | 本人確認鎖屏時響鈴 |
-| iPhone 連續五通中文播報 | 每通結束後間隔 30 秒，本人確認 5/5 都有聲音 |
-| iPhone 按鍵確認（另測一通） | 播放完成，收到按鍵 1 |
+| iPhone 連續五通中文播報 | 每通結束後間隔 30 秒，本人確認 **5/5 都有聲音** |
+| iPhone 按鍵確認（另測一通） | 播放完成，收到按鍵 **1**，CLI 回傳 `acknowledged=true` |
 | 模擬手機按 1、按 2 或不按鍵 | 只有按 1 回傳確認 |
 
-Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
+以上為 2026-12-20 的驗收結果。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。

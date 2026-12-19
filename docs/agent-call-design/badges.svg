@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 718 26" fill="white" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">
+  <g transform="translate(0)">
+    <rect width="134" height="26" rx="5" fill="#2563EB"/>
+    <path d="M5 0H82V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
+    <text x="41.0" y="18">Windows</text><text x="108.0" y="18">Host</text>
+  </g>
+  <g transform="translate(144)">
+    <rect width="124" height="26" rx="5" fill="#326896"/>
+    <path d="M5 0H69V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
+    <text x="34.5" y="18">Python</text><text x="96.5" y="18">3.10+</text>
+  </g>
+  <g transform="translate(278)">
+    <rect width="140" height="26" rx="5" fill="#5359B7"/>
+    <path d="M5 0H68V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
+    <text x="34.0" y="18">Docker</text><text x="104.0" y="18">Asterisk</text>
+  </g>
+  <g transform="translate(428)">
+    <rect width="119" height="26" rx="5" fill="#BD4A12"/>
+    <path d="M5 0H38V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
+    <text x="19.0" y="18">SIP</text><text x="78.5" y="18">Linphone</text>
+  </g>
+  <g transform="translate(557)">
+    <rect width="161" height="26" rx="5" fill="#107653"/>
+    <path d="M5 0H65V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
+    <text x="32.5" y="18">iPhone</text><text x="113.0" y="18">5/5 audible</text>
+  </g>
+</svg>

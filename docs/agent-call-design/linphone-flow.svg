@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 304" role="img" aria-labelledby="title desc">
+  <title id="title">agent-call-me 中文語音通知流程</title>
+  <desc id="desc">Agent 執行 CLI，Windows 合成中文，Asterisk 撥給 Linphone。使用者按 1，結果經 Asterisk 回傳 CLI。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#101629"/><stop offset="1" stop-color="#212650"/>
+    </linearGradient>
+    <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6" fill="#a8b2ff"/></marker>
+    <marker id="back" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6" fill="#69e5b3"/></marker>
+    <style>
+      text {font-family:Arial,"Microsoft JhengHei","PingFang TC",sans-serif;text-anchor:middle;fill:#fff}
+      .name {font-size:25px;font-weight:700} .sub {font-size:19px;fill:#c6cfec}
+      .icon {fill:none;stroke:#c1c8ff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1000" height="304" rx="24" fill="url(#bg)"/>
+  <g fill="#303865" stroke="#56619a">
+    <circle cx="132" cy="77" r="42"/><circle cx="377" cy="77" r="42"/>
+    <circle cx="622" cy="77" r="42"/><circle cx="867" cy="77" r="42"/>
+  </g>
+  <g fill="none" stroke="#a8b2ff" stroke-width="2.5" marker-end="url(#tip)">
+    <path d="M191 77h127"/><path d="M436 77h127"/><path d="M681 77h127"/>
+  </g>
+  <g class="icon">
+    <rect x="109" y="60" width="46" height="34" rx="6"/><path d="m118 70 7 7-7 7m15 0h11"/>
+    <path d="M356 72v10m7-18v26m7-19v12m7-28v44m7-37v30m7-21v12m7-17v22"/>
+    <path d="M622 56v42m-18-31 36 20m-36 0 36-20" stroke-width="6"/>
+    <rect x="853" y="54" width="28" height="46" rx="6"/><path d="M864 93h6m-25-24q-5 8 0 16m44-16q5 8 0 16"/>
+  </g>
+  <g class="name">
+    <text x="132" y="158">agent-call-me</text><text x="377" y="158">Windows TTS</text>
+    <text x="622" y="158">Asterisk</text><text x="867" y="158">Linphone</text>
+  </g>
+  <g class="sub">
+    <text x="132" y="191">Agent 傳入文字</text><text x="377" y="191">本機合成中文</text>
+    <text x="622" y="191">撥號與播放</text><text x="867" y="191">接聽後按 1</text>
+  </g>
+  <g stroke="#69e5b3" stroke-width="2.5" fill="none" marker-end="url(#back)">
+    <path d="M867 211v27q0 14-14 14H632"/>
+    <path d="M622 252H146q-14 0-14-14v-23"/>
+  </g>
+  <path d="M622 211v41" stroke="#69e5b3" stroke-width="2.5"/><circle cx="622" cy="252" r="5" fill="#69e5b3"/>
+  <rect x="235" y="228" width="284" height="48" rx="24" fill="#133c40"/>
+  <text x="377" y="259" style="font: bold 20px monospace;fill:#82f3c5">acknowledged = true</text>
+  <text x="745" y="243" style="font-size:18px;fill:#82f3c5">DTMF</text>
+</svg>
