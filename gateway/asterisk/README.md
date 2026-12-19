@@ -33,4 +33,4 @@ wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .
 ```
 
 預設模式只撥容器內的 SIPp。2026-12-20 本機 11.74 秒測試收齊 586 個 PCMU 音訊幀，其中 329 幀超過音量門檻。Playback 成功只代表 Asterisk 完成播放，真機聽感需另行確認。
-首次真機中文測試程序正常結束，待本人確認手機播放。
+首次真機中文測試程序正常結束，本人確認 iPhone 有聲。單次驗收通過，尚未驗證多次播放穩定性。
