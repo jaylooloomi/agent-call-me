@@ -12,10 +12,12 @@ agent-call = "agent_call:main"
 
 [tool.setuptools]
 py-modules = ["agent_call"]
-packages = ["agent_hermes"]
+packages = ["agent_hermes", "agent_sip"]
 
 [tool.setuptools.package-dir]
 agent_hermes = "fixed-playback"
+agent_sip = "asterisk"
 
 [tool.setuptools.package-data]
 agent_hermes = ["Speak-Call.ps1", "LICENSE.hermes"]
+agent_sip = ["Speak-Linphone.ps1", "Save-Linphone.ps1"]

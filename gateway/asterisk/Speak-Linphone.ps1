@@ -1,11 +1,23 @@
 ﻿param(
-    [Parameter(Mandatory)][string]$Text,
+    [string]$Text,
+    [switch]$Stored,
     [string]$Caller,
     [string]$Owner,
     [switch]$Call
 )
 $ErrorActionPreference='Stop'
-if (-not $Text.Trim()) {throw 'Empty message'}
+$image='agent-call-sip-lab:tts'
+if ($Stored) {
+    $Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))
+}
+if ($Stored -and $Call) {
+    $config=Get-Content (Join-Path $env:LOCALAPPDATA 'AgentCallSip/owner.json') -Raw | ConvertFrom-Json
+    $Caller=$config.caller
+    $Owner=$config.owner
+    $image=$config.image
+    if ($image -notmatch '^sha256:[a-f0-9]{64}$') {throw 'Invalid image ID'}
+}
+if (-not $Text -or -not $Text.Trim()) {throw 'Empty message'}
 Add-Type -AssemblyName System.Speech
 $voice=New-Object System.Speech.Synthesis.SpeechSynthesizer
 $stream=New-Object IO.MemoryStream
@@ -26,8 +38,12 @@ $mode='local'
 $payload=$clip
 if ($Call) {
     if ($Caller -notmatch '^[a-zA-Z0-9_.-]+$' -or $Owner -notmatch '^[a-zA-Z0-9_.-]+$' -or $Caller -eq $Owner) {throw 'Invalid SIP usernames'}
-    Write-Host "One call from $Caller to $Owner@sip.linphone.org. Lock the iPhone before pressing Enter."
-    $secret=Read-Host "Caller SIP password for $Caller (Enter to dial)" -AsSecureString
+    if ($Stored) {
+        $secret=ConvertTo-SecureString $config.encrypted
+    } else {
+        Write-Host "One call from $Caller to $Owner@sip.linphone.org. Lock the iPhone before pressing Enter."
+        $secret=Read-Host "Caller SIP password for $Caller (Enter to dial)" -AsSecureString
+    }
     $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
     try {
         $password=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
@@ -42,7 +58,7 @@ if ($Call) {
 }
 try {
     $OutputEncoding=New-Object Text.ASCIIEncoding
-    $payload+"`n" | & "$env:WINDIR\System32\wsl.exe" -d Ubuntu -e docker run --rm -i --tmpfs /tmp --tmpfs /etc/asterisk agent-call-sip-lab:tts $mode speech
+    $payload+"`n" | & "$env:WINDIR\System32\wsl.exe" -d Ubuntu -e docker run --rm -i --tmpfs /tmp --tmpfs /etc/asterisk --pull=never $image $mode speech
     if ($LASTEXITCODE) {throw 'Test incomplete. Do not redial automatically.'}
 } finally {
     $payload=$null

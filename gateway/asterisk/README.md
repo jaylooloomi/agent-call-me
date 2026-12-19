@@ -34,3 +34,16 @@ wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts .
 
 預設模式只撥容器內的 SIPp。2026-12-20 本機 11.74 秒測試收齊 586 個 PCMU 音訊幀，其中 329 幀超過音量門檻。Playback 成功只代表 Asterisk 完成播放，真機聽感需另行確認。
 首次真機中文測試程序正常結束，本人確認 iPhone 有聲。單次驗收通過，尚未驗證多次播放穩定性。
+
+## 通用 CLI 與本機帳密
+
+先建好上面的 tts 映像。在 Windows PowerShell 執行下列設定，帳號只填使用者名稱。重跑會更新設定與固定的 Docker 映像 ID。由於權限與解密綁定 Windows 使用者，只能給可信任的同帳戶本機程序使用。
+
+```powershell
+.\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
+python -m pip install --user --no-build-isolation --no-deps ..
+agent-call --backend sip --dry-run "中文語音測試"
+agent-call --backend sip "你的任務已經完成"
+```
+
+密碼使用 Windows DPAPI 加密，設定在 %LOCALAPPDATA%\AgentCallSip\owner.json，該目錄限制目前使用者存取。帳號、目標與映像 ID 為明文。解密後僅在撥號時經標準輸入交給本機 Docker，設定和音訊在 tmpfs。不要把帳密寫入命令列。刪除 owner.json 可停用已存設定。重建映像後需重新設定。dry-run 不讀帳密，只做 SIPp 模擬。sent 表示 Asterisk 完成播放，不能證明手機實際出聲。unknown 不自動重試。Hermes 仍為預設後端。

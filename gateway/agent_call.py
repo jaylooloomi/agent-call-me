@@ -8,7 +8,8 @@ import sys
 def main(argv=None, backends=None):
     if backends is None:
         from agent_hermes import notify
-        backends = {"hermes": notify}
+        from agent_sip import notify as sip_notify
+        backends = {"hermes": notify, "sip": sip_notify}
     parser = argparse.ArgumentParser(prog="agent-call", description="Notify the paired owner once")
     parser.add_argument("message", nargs="?", help="message, or - to read UTF-8 stdin")
     parser.add_argument("--dry-run", action="store_true", help="validate speech without dialing")
