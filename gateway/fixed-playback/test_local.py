@@ -43,6 +43,18 @@ async def test(mode):
     if begin.done(): raise AssertionError(begin.result())
     ring=next(iter(m._rings.values()))
     assert ring.clip==pcm and not m.active
+    if mode=='early_hangup':
+        offer_task = asyncio.create_task(m._on_offer(dev, dict(call_id=ring.call_id, sdp='unused')))
+        await asyncio.sleep(.1)
+        assert not offer_task.done() and m.active is None
+        await m._on_hangup(dev, dict(call_id=ring.call_id))
+        await offer_task
+        assert m.active is None and not ring.outcome.done()
+        assert not any(a.args[1]['type']=='answer' for a in m._send.await_args_list)
+        await m._on_decline(dev,{'call_id':ring.call_id})
+        await begin
+        print('PASS hangup during SDP delay',flush=True)
+        return
     if mode=='decline':
         await m._on_decline(dev,{'call_id':ring.call_id})
         assert (await begin)[1]['status']=='declined'
@@ -62,8 +74,13 @@ async def test(mode):
         def on_track(t):
             receivers.append(asyncio.create_task(drain(t)))
         await pc.setLocalDescription(await pc.createOffer())
+        initial = m.active is None
+        start = time.monotonic()
         await m._on_offer(dev,dict(call_id=ring.call_id,sdp=pc.localDescription.sdp,stt='device',
                                   playout='render-v1' if mode=='normal' else None))
+        elapsed = time.monotonic() - start
+        print("initial" if initial else "resume", round(elapsed,3), flush=True)
+        assert elapsed >= 2 if initial else elapsed < 2
         a=m._send.await_args.args[1]
         assert a['type']=='answer' and 'a=sendrecv' in a['sdp'] and 'a=sendonly' not in a['sdp']
         assert m.active.inbound is None and m.active.conversation is None and not m.active.device_stt
@@ -125,7 +142,7 @@ async def main():
         assert (await request(m,{'device':'fixture'}))[0]==503
     assert not clip.ARM.exists() and m.ring.await_count==1
     print('PASS normal route, auth, unique target, one-shot, invalid asset, resampling',len(pcm)//2,flush=True)
-    for mode in ['decline','cancel','normal','resume']:
+    for mode in ['early_hangup','decline','cancel','normal','resume']:
         await test(mode)
     print('PASS local WebRTC')
 from hermescall_bridge import webrtc

@@ -112,8 +112,13 @@ change('    async def _on_ptt(', '''    async def _on_playout_ready(self, device
             call.ring.playout_ready.set()
 
     async def _on_ptt(''')
-change('        if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):', '''        if ring is not None and ring.clip is not None and body.get("playout") == "render-v1":
-            ring.playout_ready = asyncio.Event()
+change('        if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):', '''        if ring is not None and ring.clip is not None:
+            # Initial notification offer only. Re-offers already returned via _resume.
+            await asyncio.sleep(2.0)
+            if self._cancelled(call_id) or self._rings.get(call_id) is not ring or ring.outcome.done():
+                return
+            if body.get("playout") == "render-v1":
+                ring.playout_ready = asyncio.Event()
         if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):''')
 change('        await self._send(device.id, {"type": "answer", "call_id": call_id, "sdp": answer})', '''        reply = {"type": "answer", "call_id": call_id, "sdp": answer}
         if ring is not None and ring.playout_ready is not None:

@@ -336,8 +336,13 @@ class CallManager:
         if self._cancelled(call_id):
             log.info("call hung up before it was set up")
             return
-        if ring is not None and ring.clip is not None and body.get("playout") == "render-v1":
-            ring.playout_ready = asyncio.Event()
+        if ring is not None and ring.clip is not None:
+            # Initial notification offer only. Re-offers already returned via _resume.
+            await asyncio.sleep(2.0)
+            if self._cancelled(call_id) or self._rings.get(call_id) is not ring or ring.outcome.done():
+                return
+            if body.get("playout") == "render-v1":
+                ring.playout_ready = asyncio.Event()
         if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):
             return
         if ring is not None:

@@ -88,3 +88,9 @@ Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受
 | 3 | 02:04:48–02:05:11 | 5 |
 | 4 | 02:05:41–02:06:03 | 1 |
 | 5 | 02:06:33–02:06:54 | 0 |
+
+## 實驗分支 experiment/hermes-sdp-delay-2s
+
+本人確認前五通皆使用 Standard 且手動按擴音。本輪維持相同方式、PCMU 優先與 sendrecv。橋接驗證通知的首次 offer 後等待 2 秒再開始 _start_call，期間若掛斷或來電失效就不回送 answer。重連和一般通話不延遲。此計時從收到 offer 開始，並非從手機點選接聽或 CallKit 啟用起算。receiver_report.startup_seconds 只統計媒體連線後的播放準備時間，不含本次新增的 2 秒。
+
+本機測試首次協商 2.005–2.008 秒、重連 0.008 秒，延遲期間掛斷未回送 answer。私人 TURN 模擬接收端確認 PCMU 語音。
