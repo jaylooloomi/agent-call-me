@@ -75,4 +75,4 @@ Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受
 
 ## 實驗分支 experiment/hermes-sendrecv-pcmu
 
-保留 sendrecv 與解碼前丟棄手機音訊的邏輯，只恢復 AGENT_CLIP_PCMU=1 時的 PCMU 優先排序。本機 WebRTC 及私人 TURN 測試通過。2026-12-20 真機一次接通，協商 PCMU/8000，約 3.05 秒開始播報，接收回報遺失 2 包。未收到 App 播放確認，真人聽感待確認。
+保留 sendrecv 與解碼前丟棄手機音訊的邏輯，只恢復 AGENT_CLIP_PCMU=1 時的 PCMU 優先排序。本機 WebRTC 及私人 TURN 測試通過。2026-12-20 真機一次接通，協商 PCMU/8000，約 3.05 秒開始播報，接收回報遺失 2 包。官方 App 未回傳播放確認，本人確認有聲。此組合目前真機 1 次有聲，尚未驗證長期穩定性。
