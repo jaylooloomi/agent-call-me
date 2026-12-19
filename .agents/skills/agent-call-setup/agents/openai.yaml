@@ -1,4 +1,4 @@
 interface:
   display_name: "Agent Call Me 初次設定"
-  short_description: "引導 Windows 安裝、Linphone 帳號設定、模擬來電及鎖屏驗收"
-  default_prompt: "請用 $agent-call-setup 檢查這台電腦，逐步帶我完成中文語音來電設定，先模擬，等我同意後才打真機。"
+  short_description: "引導 Windows 安裝、Linphone 帳號設定、模擬來電、鎖屏及按 1 驗收"
+  default_prompt: "請用 $agent-call-setup 檢查這台電腦，逐步帶我完成中文語音來電設定，先模擬，等我同意後才打真機並驗證按 1 確認。"

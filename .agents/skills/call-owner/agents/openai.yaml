@@ -1,4 +1,4 @@
-﻿interface:
+interface:
   display_name: "打電話給我"
-  short_description: "透過已設定的 Linphone 撥打本人手機，接聽後播放中文語音通知"
-  default_prompt: "請用 $call-owner 打一通電話給我，用中文播報目前任務的結果。"
+  short_description: "透過已設定的 Linphone 撥打本人手機，播報中文並回報是否收到按鍵 1 確認"
+  default_prompt: "請用 $call-owner 打一通電話給我，用中文播報目前任務的結果，回報是否收到按鍵 1 確認。"
