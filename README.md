@@ -1,5 +1,7 @@
 # Call Agents Research
 
+第一次使用請輸入「請用 `$agent-call-setup` 帶我完成 Linphone 中文來電設定」。若 Agent 未自動載入 Skill，請它讀取 [初次設定指南](.agents/skills/agent-call-setup/SKILL.md)。預設先做本機模擬，只有獲得撥號授權才測試真機。
+
 目前主線為單向中文語音來電，請看 [CLI 使用方式與分階段計畫](docs/agent-call-design/notification-roadmap.md)。下方保留早期研究紀錄。
 
 原始目標：讓 Agent 主動打給本人，iPhone 鎖屏能響，接起來可即時雙向講中文。不走電信門號分鐘方案，優先避免付費語音 API。
