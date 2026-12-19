@@ -12,7 +12,7 @@ docker run --rm agent-call-sip-lab:local local
 printf 'testsender\ntestowner\nfixture\n' | docker run --rm -i --tmpfs /tmp --tmpfs /etc/asterisk agent-call-sip-lab:local check
 ```
 
-2026-12-20 已通過本機 SIPp 響鈴、接聽、掛斷和測試帳密的 TLS 設定載入。另以 OpenSSL 驗證 sip.linphone.org:5061 伺服器憑證。未驗證真實帳號授權、APNs 到達或手機鎖屏。
+2026-12-20 已通過本機 SIPp 響鈴、接聽、掛斷和測試帳密的 TLS 設定載入。另以 OpenSSL 驗證 sip.linphone.org:5061 伺服器憑證。本人確認 iPhone 收到本次 Asterisk 透過 Linphone 官方帳號撥出的測試來電。鎖屏狀態待本人確認，未獨立驗證 APNs 路徑。此輪未測中文播放。
 
 ## 真人測試
 
