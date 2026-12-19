@@ -53,3 +53,16 @@ Hermes 使用 v0.7.2 私人部署。gateway/fixed-playback/build_patch.py 接受
 | 6 | 第二個通話後端 | 評估自有 iOS App、VoIP 推播憑證與推播服務。以相同合約測試並驗收鎖屏響鈴及中文聽感，切換與回退均不改 Agent 指令。 |
 
 每階段先以模擬後端驗證，再按本人授權做單次真機驗收。既有 C# Broker 和 MCP 原型目前未接入這條 CLI 路徑。
+
+## 2026-12-20 間歇性無聲調查
+
+新版橋接先確認 RTCP 接收回報，再播放兩聲提示音和中文。兩通均以 PCMU/8000 協商，第一通等待 3.05 秒、回報丟失 2 包，本人確認無聲。第二通等待 2.65 秒、回報零丟包，本人確認有聲。單靠固定等待和接收回報無法保證手機出聲。根因尚未定位。
+
+### 新版 iOS 播放確認（需另行建置）
+
+1. 在乾淨的 Hermes Call v0.7.2 原始碼根目錄使用 git apply --check 與 git apply 套用 gateway/fixed-playback/ios-render-ready.patch（以實際絕對路徑指定）。本機已核對補丁能套用。仍需在 Mac 用 Xcode 編譯、簽署並在實機部署，驗證 VoIP push 資格與配對。現有 TestFlight 二進位不包含此改動。
+2. App 在來電 offer 宣告 render-v1，只有單向通知的橋接回覆相同能力。App 確認 WebRTC 連線、音訊啟用、非空輸出路由和至少三次播放回呼後送出 playout_ready。若引擎已停止，嘗試重啟一次。這僅表示播放回呼正在運行，無法證明喇叭出聲。
+3. 橋接核對來電和裝置，收到匹配確認才送提示音及中文。等待播放確認超過 5 秒回報 playout_timeout，不自動重撥。舊版 App 沿用 RTCP 路徑，render_confirmed=false 表示未獲 App 播放確認。
+4. 用本人授權的鎖屏及前景來電分別記錄 render_confirmed、提示音及中文聽感。若有確認仍無聲，須在裝置端檢查路由、解碼後音量與中斷紀錄。尚未完成此驗收。
+
+維護者可用橋接 venv 執行 test_startup.py <hermescall_bridge 目錄> 及 test_local.py <hermescall_bridge 目錄> <原版固定 WAV>。測試涵蓋延遲回報、缺少回報、錯誤裝置與通話、正常播放、取消和重連，不撥真機。

@@ -110,6 +110,7 @@ class Ring:
     reason: str
     first_message: str
     clip: bytes | None = field(default=None, repr=False, kw_only=True)
+    playout_ready: asyncio.Event | None = field(default=None, init=False)
     receiver_report: dict | None = field(default=None, init=False)
     media_result: str = field(default="interrupted", init=False)
     finished: asyncio.Event = field(default_factory=asyncio.Event, init=False)
@@ -244,6 +245,7 @@ class CallManager:
                 return
             handler = {
                 "offer": self._on_offer,
+                "playout_ready": self._on_playout_ready,
                 "hangup": self._on_hangup,
                 "decline": self._on_decline,
                 "invite_query": self._on_invite_query,
@@ -334,6 +336,8 @@ class CallManager:
         if self._cancelled(call_id):
             log.info("call hung up before it was set up")
             return
+        if ring is not None and ring.clip is not None and body.get("playout") == "render-v1":
+            ring.playout_ready = asyncio.Event()
         if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):
             return
         if ring is not None:
@@ -365,7 +369,10 @@ class CallManager:
             await self.end(call_id, notify=False)
             log.info("call hung up while it was being set up")
             return False
-        await self._send(device.id, {"type": "answer", "call_id": call_id, "sdp": answer})
+        reply = {"type": "answer", "call_id": call_id, "sdp": answer}
+        if ring is not None and ring.playout_ready is not None:
+            reply["playout"] = "render-v1"
+        await self._send(device.id, reply)
         if ring is not None and ring.clip is not None:
             if self._rings.get(call_id) is not ring or self.active is not call or ring.outcome.done():
                 await self.end(call_id)
@@ -517,6 +524,12 @@ class CallManager:
             raise ProtocolError("invalid transcript")
         if call.conversation is not None:
             call.conversation.submit_text(text.strip(), stt_ms if isinstance(stt_ms, int) else None)
+
+    async def _on_playout_ready(self, device: Device, body: dict) -> None:
+        call = self.active
+        if (call and call.device.id == device.id and call.call_id == body.get("call_id")
+                and call.ring and call.ring.playout_ready is not None and not call.resuming):
+            call.ring.playout_ready.set()
 
     async def _on_ptt(self, device: Device, body: dict) -> None:
         call = self.active

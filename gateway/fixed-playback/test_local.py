@@ -61,14 +61,26 @@ async def test(mode):
         def on_track(t):
             receivers.append(asyncio.create_task(drain(t)))
         await pc.setLocalDescription(await pc.createOffer())
-        await m._on_offer(dev,dict(call_id=ring.call_id,sdp=pc.localDescription.sdp,stt='device'))
+        await m._on_offer(dev,dict(call_id=ring.call_id,sdp=pc.localDescription.sdp,stt='device',
+                                  playout='render-v1' if mode=='normal' else None))
         a=m._send.await_args.args[1]
         assert a['type']=='answer' and 'a=sendonly' in a['sdp'] and 'a=sendrecv' not in a['sdp']
         assert m.active.inbound is None and m.active.conversation is None and not m.active.device_stt
         await pc.setRemoteDescription(RTCSessionDescription(sdp=a['sdp'],type='answer'))
         return pc
     pc=await offer()
-    await asyncio.sleep(3.3)
+    if mode=='normal':
+        assert m._send.await_args.args[1]['playout']=='render-v1'
+        await m._on_playout_ready(NS(id='wrong'),{'call_id':ring.call_id})
+        await m._on_playout_ready(dev,{'call_id':'stale'})
+        await asyncio.sleep(3)
+        assert not ring.playout_ready.is_set() and not n[1]
+        await m._on_playout_ready(dev,{'call_id':ring.call_id})
+        assert ring.playout_ready.is_set()
+    async with asyncio.timeout(11):
+        while not m.active.out.buffered_seconds > 2:
+            await asyncio.sleep(.05)
+    await asyncio.sleep(.5)
     call=m.active
     assert 0 < call.out.buffered_seconds < 9.12, (pc.connectionState,call.out.buffered_seconds)
     if mode=='cancel':
@@ -87,8 +99,9 @@ async def test(mode):
     else:
         assert result['media']==('sender_drained' if mode=='normal' else 'drained_after_reconnect_unverified')
         if mode == 'normal':
+            assert result['receiver_report']['render_confirmed']
             assert result["receiver_report"]["seconds_into_clip"] > 1
-        assert 520<n[0]<650 and n[1]>100 and call.out.drained.is_set()
+        assert 520<n[0]<990 and n[1]>100 and call.out.drained.is_set()
         assert sum(a.args[1]['type']=='hangup' for a in m._send.await_args_list)==1
     await m._on_offer(dev,dict(call_id=ring.call_id,sdp='stale'))
     assert m.active is None

@@ -38,6 +38,7 @@ save('api.py')
 s=read('calls.py','f491a56b090808663412f7e704475f8012d1fcab985d4a2cc4ddbae59144afd2')
 change('    first_message: str\n    outcome:', '''    first_message: str
     clip: bytes | None = field(default=None, repr=False, kw_only=True)
+    playout_ready: asyncio.Event | None = field(default=None, init=False)
     receiver_report: dict | None = field(default=None, init=False)
     media_result: str = field(default="interrupted", init=False)
     finished: asyncio.Event = field(default_factory=asyncio.Event, init=False)
@@ -98,4 +99,20 @@ change('        if self.active is call and not call.media:', '''        if call.
 change('        log.info("call ended after', '''        if call.ring is not None and call.ring.clip is not None:
             call.ring.finished.set()
         log.info("call ended after''')
+change('                "offer": self._on_offer,', '''                "offer": self._on_offer,
+                "playout_ready": self._on_playout_ready,''')
+change('    async def _on_ptt(', '''    async def _on_playout_ready(self, device: Device, body: dict) -> None:
+        call = self.active
+        if (call and call.device.id == device.id and call.call_id == body.get("call_id")
+                and call.ring and call.ring.playout_ready is not None and not call.resuming):
+            call.ring.playout_ready.set()
+
+    async def _on_ptt(''')
+change('        if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):', '''        if ring is not None and ring.clip is not None and body.get("playout") == "render-v1":
+            ring.playout_ready = asyncio.Event()
+        if not await self._start_call(device, call_id, sdp, ring, body.get("stt") == "device"):''')
+change('        await self._send(device.id, {"type": "answer", "call_id": call_id, "sdp": answer})', '''        reply = {"type": "answer", "call_id": call_id, "sdp": answer}
+        if ring is not None and ring.playout_ready is not None:
+            reply["playout"] = "render-v1"
+        await self._send(device.id, reply)''')
 save('calls.py')

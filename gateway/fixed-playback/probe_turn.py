@@ -23,10 +23,20 @@ async def probe(pcm):
         pass
     manager = NS(active=call, _turn_transport='auto', _resumed=lambda c:None, end=end)
     levels = []
+    speech_levels = []
+    voice_started = False
+    enqueue = call.out.enqueue_pcm
+    def observe(data, rate):
+        nonlocal voice_started
+        voice_started = data is pcm
+        enqueue(data, rate)
+    call.out.enqueue_pcm = observe
     async def listen(track):
         while True:
             samples = (await track.recv()).to_ndarray().astype(float)
             levels.append(np.mean(samples**2))
+            if voice_started:
+                speech_levels.append(levels[-1])
     tasks = []
     @peer.on('track')
     def receive(track):
@@ -41,7 +51,8 @@ async def probe(pcm):
         await fixed_clip.play(manager, call)
         print(call.ring.media_result, call.ring.receiver_report, len(levels), 'frames', sum(x>10000 for x in levels),
               'audible', round(10*np.log10(max(1,np.mean(levels))/32768**2),1),'dBFS')
-        assert levels and max(levels)>10000 and call.ring.media_result=='sender_drained'
+        # Exclude buffered prompt tones from the spoken-message assertion.
+        assert speech_levels[10:] and max(speech_levels[10:])>10000 and call.ring.media_result=='sender_drained'
     finally:
         manager.active=None
         for task in tasks:

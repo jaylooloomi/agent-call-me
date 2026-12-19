@@ -1,5 +1,6 @@
 """Single, owner-armed, transmit-only media. No networking, mic or text processing."""
 import asyncio
+import datetime
 import hashlib
 import io
 import os
@@ -56,22 +57,56 @@ def load_pcm(armed=True):
     return data
 
 
+def prompt():
+    # Two short ramped tones exercise playout before the message, without a loud click.
+    t = np.arange(OUT_RATE // 5) / OUT_RATE
+    envelope = np.sin(np.pi * t * 5)**2
+    def tone(hz):
+        return (3500 * envelope * np.sin(2*np.pi*hz*t)).astype("<i2").tobytes()
+    return tone(520) + bytes(OUT_RATE // 2) + tone(660) + bytes(OUT_RATE)
+
+
+def feedback(stats, since):
+    return next((r for r in stats.values()
+                 if r.type == "remote-inbound-rtp" and r.kind == "audio"
+                 and r.timestamp >= since), None)
+
+
 async def play(manager, call):
     ring = call.ring
     def connected():
         return (manager.active is call and call.pc is not None
                 and call.pc.connectionState == "connected" and not call.resuming)
     try:
-        async with asyncio.timeout(45):
-            # Let the receiver prime its audio route before the first sample.
+        async with asyncio.timeout(52):
+            ready = getattr(ring, "playout_ready", None)
+            # RTP feedback establishes transport only. Never request microphone media.
             while True:
                 while not connected():
                     await asyncio.sleep(.025)
                 pc = call.pc
-                await asyncio.sleep(2.0)
+                opened = datetime.datetime.now(datetime.timezone.utc)
+                await asyncio.sleep(1.5)
+                async with asyncio.timeout(7):
+                    while connected() and call.pc is pc:
+                        stats = await pc.getStats()
+                        if feedback(stats, opened):
+                            break
+                        await asyncio.sleep(.1)
                 if connected() and call.pc is pc:
-                    break
-            import datetime
+                    if ready is not None:
+                        try:
+                            await asyncio.wait_for(ready.wait(), timeout=5)
+                        except TimeoutError:
+                            ring.media_result = "playout_timeout"
+                            return
+                        if not connected() or call.pc is not pc:
+                            ring.media_result = "playout_interrupted"
+                            return
+                    call.out.enqueue_pcm(prompt(), OUT_RATE)
+                    await call.out.drained.wait()
+                    if connected() and call.pc is pc:
+                        break
             started = datetime.datetime.now(datetime.timezone.utc)
             call.out.enqueue_pcm(ring.clip, OUT_RATE)
             await call.out.drained.wait()
@@ -84,12 +119,30 @@ async def play(manager, call):
                        for s in stats.values()):
                 raise RuntimeError("no outbound RTP")
             # A remote report indicates RTP feedback, never audible playout.
-            for report in stats.values():
-                if (report.type == "remote-inbound-rtp" and report.kind == "audio"
-                        and report.timestamp >= started and pc is call.pc):
-                    ring.receiver_report = dict(lost=report.packetsLost,
-                                                jitter_samples=report.jitter,
-                                                seconds_into_clip=round((report.timestamp-started).total_seconds(), 2))
+            report = feedback(stats, started)
+            if pc is call.pc and report is None:
+                # Short messages can drain before the next RTCP interval.
+                for _ in range(25):
+                    await asyncio.sleep(.1)
+                    if not connected() or call.pc is not pc:
+                        break
+                    report = feedback(await pc.getStats(), started)
+                    if report:
+                        break
+                if report is None:
+                    ring.media_result = "feedback_missing"
+                    return
+            if report and pc is call.pc:
+                sdp = getattr(getattr(pc, "localDescription", None), "sdp", "")
+                payload = next((line.split()[3] for line in sdp.splitlines()
+                                if line.startswith("m=audio ") and len(line.split()) > 3), "")
+                codec = next((line.split()[1] for line in sdp.splitlines()
+                              if line.startswith(f"a=rtpmap:{payload} ")), "unknown")
+                ring.receiver_report = dict(
+                    lost=report.packetsLost, jitter_samples=report.jitter,
+                    render_confirmed=ready is not None and ready.is_set(),
+                    selected_codec=codec, startup_seconds=round((started-opened).total_seconds(), 2),
+                    seconds_into_clip=round((report.timestamp-started).total_seconds(), 2))
             ring.media_result = "sender_drained" if pc is call.pc else "drained_after_reconnect_unverified"
     except asyncio.CancelledError:
         raise
