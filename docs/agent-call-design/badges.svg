@@ -2,7 +2,7 @@
   <g transform="translate(0)">
     <rect width="134" height="26" rx="5" fill="#2563EB"/>
     <path d="M5 0H82V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
-    <text x="41.0" y="18">Windows</text><text x="108.0" y="18">Host</text>
+    <text x="41.0" y="18">Windows</text><text x="108.0" y="18">Linux</text>
   </g>
   <g transform="translate(144)">
     <rect width="124" height="26" rx="5" fill="#326896"/>

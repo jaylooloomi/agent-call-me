@@ -1,13 +1,17 @@
 ---
 name: agent-call-setup
-description: 引導初次使用 agent-call-me 的使用者完成 Windows 上 Asterisk、Linphone 與 agent-call-me SIP 中文來電設定，亦適用於換機、接續安裝與首次鎖屏驗收。日常撥號或批次通知不需使用。
+description: 引導初次使用 agent-call-me 的使用者完成 Windows 或 Linux 上 Asterisk、Linphone 與 agent-call-me SIP 中文來電設定，亦適用於換機、接續安裝與首次鎖屏驗收。日常撥號或批次通知不需使用。
 ---
 
 # Agent Call Me 初次設定
 
 用使用者的語言一次帶一個步驟。Agent 負責檢查、安裝與測試。只有需要本人操作手機、註冊、輸入密碼或決定是否撥號時才停下。沿用已提供的資料與授權。使用者只要試跑時，完成本機模擬即可，不必註冊或撥號。
 
-從專案根目錄，以同一位可信任的 Windows 使用者執行。參考 [SIP 後端說明](../../../gateway/asterisk/README.md)。本流程只支援 Linphone，不用自行編譯 iOS。不要沿用開發者的帳號、路徑、驗收結果或撥號授權。
+從專案根目錄，以同一位可信任的本機使用者執行。參考 [SIP 後端說明](../../../gateway/asterisk/README.md)。本流程只支援 Linphone，不用自行編譯 iOS。不要沿用開發者的帳號、路徑、驗收結果或撥號授權。
+
+## Linux
+
+若執行環境是 Linux，依 [Linux 安裝與設定](../../../README.md#linux-安裝與設定) 檢查 Python、Docker、espeak-ng、sox，建置並先跑 --dry-run。已設定時保留原綁定。需要新設定時請使用者自行於可信任終端執行 python -m agent_sip.linux，事先說明 0600 明文檔和替換行為，雲端優先使用 systemd 憑證。勿讀出設定內容或在對話收取密碼。確認手機登入另一個 Linphone 帳戶並允許通知，獲授權後依 [call-owner](../call-owner/SKILL.md) 做一次鎖屏驗收。Linux 到此結束。
 
 ## 1. 先檢查，從缺少的步驟接續
 
@@ -20,7 +24,7 @@ $state
 $wsl = "$env:WINDIR\System32\wsl.exe"
 ```
 
-- **主機**。現版需要 Windows System.Speech、DPAPI 和名為 Ubuntu 的 WSL。在 macOS、Linux 或遠端容器請改到本人指定的 Windows 主機。iPhone 已有真機案例，Android 需獨立驗收。
+- **主機**。Windows 路徑需要 Windows System.Speech、DPAPI 和名為 Ubuntu 的 WSL。macOS 請改用本人指定的 Linux 或 Windows 主機。iPhone 已有真機案例，Android 需獨立驗收。
 - **project**。若為 false，檢查目錄和分支有無 gateway/asterisk 與 SIP adapter。保留工作區變更。
 - **python、hanhan**。需要 Windows Python 3.10+、pip 和 System.Speech 可見的 Microsoft Hanhan Desktop 台灣中文語音。缺少時先查已安裝的其他 Python 路徑或虛擬環境，再協助安裝缺項。
 - **ubuntu、docker**。檢查 wsl.exe -l -v、Docker Desktop 是否運行、WSL 2 integration 是否勾選 Ubuntu，以及 Ubuntu 內的 docker info。安裝參考 [WSL](https://learn.microsoft.com/windows/wsl/install) 和 [Docker Desktop](https://docs.docker.com/desktop/features/wsl/)。需要重開機、管理權限或本人接受條款時說明原因，再從檢查接續。
