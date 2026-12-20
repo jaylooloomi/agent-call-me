@@ -182,3 +182,9 @@ agent-call-me --dry-run "中文語音測試"
 | 模擬手機按 1、按 2 或不按鍵 | 只有按 1 回傳確認 |
 
 以上為 Windows 驗收紀錄。另以 WSL Ubuntu 搭配 Edge TTS 台灣女聲撥打 iPhone，使用者確認接聽前有鈴聲、接聽後聽到中文語音，系統收到按鍵 1。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
+
+## 授權
+
+MIT 授權：可自由使用、修改與商用，只要附上作者與來源連結即可。
+
+詳見 [LICENSE](LICENSE)。作者：jaylooloomi · 倉庫：https://github.com/jaylooloomi/agent-call-me
