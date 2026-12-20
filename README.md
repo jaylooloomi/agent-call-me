@@ -21,11 +21,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#flow">How it works</a> ·
-  <a href="#install">Manual install</a> ·
-  <a href="#receipt">Key acknowledgement</a> ·
-  <a href="#verification">Device verification</a>
+  <a href="#install">1. Install and configure</a> ·
+  <a href="#quick-start">2. Ask your agent to call you</a>
 </p>
 
 <p align="center">
@@ -33,72 +30,36 @@
   <br><sub>Original B-version interface design mockup. The actual incoming call is shown by Linphone and the phone's system.</sub>
 </p>
 
-<a id="quick-start"></a>
-## Quick start
+<a id="install"></a>
 
-Give this sentence to an Agent that is running tests:
+## 1. Install and configure
 
-> Use `$call-owner` to call me when the tests finish. Say first whether they passed. If any failed, read out the first failed item. Finally, report whether I pressed 1.
+Create two [Linphone accounts](https://subscribe.linphone.org/). Use one for outgoing calls from your computer. Sign in to the other in the Linphone app on your phone and allow notifications and incoming calls.
 
-| What you want to do | Skill to use |
-| --- | --- |
-| First-time install or switching computers | [`$agent-call-setup`](.agents/skills/agent-call-setup/SKILL.md) checks the environment, guides account setup, and simulates first; it dials only after you agree. |
-| Already set up, and you want to notify the owner | [`$call-owner`](.agents/skills/call-owner/SKILL.md) dials once with the bound account and reports the key result. |
+Open this project on your computer and give your agent this prompt:
 
-Both Skills are in the project's `.agents/skills/`. If the Agent does not load them automatically, ask it to read the matching `SKILL.md` directly. When calling from another project, give the full path to that file.
-
-Windows runs PJSIP in WSL Ubuntu. Linux runs PJSIP directly.
-
-**The default is the Edge TTS Taiwanese female voice `zh-TW-HsiaoChenNeural`.** The body text and the key prompt are sent to Microsoft for synthesis, including with `--dry-run`. Do not enter sensitive information. If synthesis fails, the CLI returns `validation_failed` with `stage=tts`, and it does not dial. For offline synthesis, set `$env:AGENT_CALL_TTS="offline"` in PowerShell (requires WSL Ubuntu espeak-ng + sox), or run `export AGENT_CALL_TTS=offline` on Linux (requires espeak-ng and sox). Set it to `edge` to switch back to the default.
-
-```powershell
-# Local simulation; the phone will not ring
-agent-call-me --dry-run "All tests passed."
-
-# Dial the owner right now
-agent-call-me "All tests passed. You can check the deployment report now."
-```
-
-<a id="flow"></a>
-## From a piece of text to one phone call
-
-![The Agent passes text to the CLI, Windows or Linux synthesizes speech, PJSIP dials Linphone, and key 1 returns the acknowledgement](docs/agent-call-design/linphone-flow.svg)
-
-1. **The Agent prepares the message.** It passes a Chinese broadcast of up to 35 seconds. The receiving account is bound in advance, so the Agent never needs to know the password.
-2. **The computer dials.** On Windows or Linux, speech is synthesized by default through Edge TTS, and then PJSIP dials the Linphone app on your phone over SIP.
-3. **You answer.** After the call connects, playback starts after about 2 seconds. When you hear "Incoming notification, please press 1 to confirm," open the call keypad and press **1**. After the prompt ends, the system waits at most 8 seconds and reads only one key.
-4. **The Agent receives the result.** The CLI returns JSON so the Agent can tell playback completed apart from a key acknowledgement. If the result is unclear, it does not redial automatically.
+> Read [.agents/skills/agent-call-setup/SKILL.md](.agents/skills/agent-call-setup/SKILL.md), install the tools, and run a local simulation. Let me enter my password in my own terminal. Don't call me yet.
 
 <details>
-<summary>View the original design mockups and early architecture</summary>
+<summary>Manual setup on Windows or Linux</summary>
 
-The designs below keep the original product concept. Only Linphone is supported for now, and no self-built phone app has been released.
+Run these commands from the project root with Python 3.10 or later. Ubuntu needs `python3-venv` and `ca-certificates`. Wait for `ready` before entering credentials. Skip account setup if already configured.
 
-| [A · Minimal call](docs/agent-call-design/ios-a-minimal-call.png) | [B · Call history](docs/agent-call-design/ios-b-call-history.png) | [C · Incoming call permissions](docs/agent-call-design/ios-c-agent-controls.png) |
-| :---: | :---: | :---: |
-| ![Minimal call design mockup](docs/agent-call-design/ios-a-minimal-call.png) | ![Call history design mockup](docs/agent-call-design/ios-b-call-history.png) | ![Incoming call permissions design mockup](docs/agent-call-design/ios-c-agent-controls.png) |
+**Windows PowerShell** (requires a WSL distribution named `Ubuntu`)
 
-[The early backend architecture diagram](docs/agent-call-design/backend-architecture.png) is kept for reference on the design history. For the current deployment, follow the Linphone flow above and the installation guide below.
+```powershell
+wsl.exe -d Ubuntu -e /bin/sh -c 'python3 -m venv ~/.venvs/agent-call-me && ~/.venvs/agent-call-me/bin/python -m pip install ./gateway'
+python -m pip install --user ./gateway
+.\.agents\skills\call-owner\scripts\Invoke-OwnerCall.ps1 -Message 'Test'
+```
 
-</details>
+Replace the placeholders with the caller and recipient usernames before the @ sign. Windows encrypts the password and passes it to WSL in plaintext at call time. Use a trusted Ubuntu environment.
 
-<a id="install"></a>
-## Manual install
+```powershell
+.\gateway\agent_sip\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
+```
 
-### 1. Prepare the computer and the phone
-
-| Location | Requirements |
-| --- | --- |
-| Windows host | Windows PowerShell 5.1, Windows Python 3.10 or later, and access to Edge TTS |
-| Linux host | Python 3.10 or later, and access to Edge TTS |
-| WSL Ubuntu | Windows requires Ubuntu and the virtual environment below |
-| Linphone | Two [Linphone accounts](https://subscribe.linphone.org/) you control: one for the computer to dial out, and one signed in on your phone to receive calls. The phone must allow notifications and incoming calls. |
-
-Use the official Linphone app to answer calls; you do not need to build an iOS app yourself. Receive calls on official accounts. Third-party SIP accounts have [phone push notification limits](https://www.linphone.org/en/faq/).
-
-### Linux installation (PJSIP)
-
-On Linux, PJSIP dials Linphone directly by default. Run the following from the project root. You need compatible Python packages, a writable `/dev/shm`, and system CA certificates. Local audio and key 1 were verified on Ubuntu x86_64 with Python 3.12. An iPhone received the call and rang. In another answer test, the user confirmed hearing the speech, and PJSIP received key 1.
+**Linux**
 
 ```bash
 python3 -m venv ~/.venvs/agent-call-me
@@ -107,66 +68,28 @@ python -m pip install ./gateway
 agent-call-me --dry-run '你好，這是中文語音測試。'
 ```
 
-The simulation uses a local SIP receiver and does not read any credentials. A real phone needs TLS access to `sip.linphone.org:5061` and UDP voice in both directions. After the simulation passes, if no account is set up yet, the owner runs `python -m agent_sip.linux` in a private terminal and enters the caller, the phone's account name, and the caller password. This creates or overwrites the plaintext config file `~/.config/agent-call-me/owner.json` (0600). If Linux credentials already exist, you can reuse them without resetting. When using systemd credentials, only `caller`, `owner`, and `password` are needed.
+For first-time setup run `python -m agent_sip.linux`. Credentials are stored in plaintext in `~/.config/agent-call-me/owner.json` (0600).
 
-Once you have dialing authorization, make one call with `agent-call-me '你好，這是來電測試。'`. You can also specify `--backend pjsip` explicitly. If the result is `unknown`, do not redial automatically.
+</details>
 
-### Windows installation (WSL Ubuntu)
+<a id="quick-start"></a>
 
-Run from the repository root. Upgrade both packages together. Ubuntu needs python3-venv and CA certificates.
+## 2. Ask your agent to call you
 
-```powershell
-wsl.exe -d Ubuntu -e /bin/sh -c 'python3 -m venv ~/.venvs/agent-call-me && ~/.venvs/agent-call-me/bin/python -m pip install ./gateway'
-python -m pip install --user ./gateway
-.\.agents\skills\call-owner\scripts\Invoke-OwnerCall.ps1 -Message 'Test'
-```
+Give your agent one of these prompts. If it can't find `$call-owner`, ask it to read the [calling instructions](.agents/skills/call-owner/SKILL.md) first.
 
-After a ready result, run the following only for first-time setup. Existing Windows DPAPI profiles work unchanged. Real calls pass the decrypted password to WSL over stdin. Use a trusted Ubuntu environment.
+**Test the phone connection**
 
-```powershell
-.\gateway\agent_sip\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
-```
+> Use $call-owner to call me once now. Say “你好，這是測試來電。” After the call, tell me whether you received key 1.
 
-<a id="receipt"></a>
-## How does the Agent know the notification was acknowledged?
+**Report when work finishes**
 
-An example of a real-device return value after key 1 was pressed:
+> When the tests finish, use $call-owner to call me once. Tell me in Chinese how many passed and failed. If any failed, read the name of the first failed test.
 
-```json
-{
-  "status": "sent",
-  "media": "playback_completed",
-  "acknowledged": true,
-  "audible_confirmed": false,
-  "backend": "pjsip"
-}
-```
+**Call only when something needs attention**
 
-| Return value | Result the Agent can report |
-| --- | --- |
-| `status=ready` | Local simulation passed; no real phone was dialed |
-| `status=sent` and `acknowledged=true` | Playback finished and key 1 was received |
-| `status=sent` and `acknowledged=false` | Playback finished; no key acknowledgement was received |
-| `status=unknown` | The phone may have rung; the result cannot be confirmed; no automatic redial |
+> Call me only if this deployment fails. Tell me in Chinese which step failed. If it succeeds, just reply in chat.
 
-**To tell whether a reply was received, read `acknowledged`.** An exit code of 0 can also mean playback finished without a key press. The system cannot directly verify whether the phone's speaker produced sound, so `audible_confirmed` stays false even when a key press is received. A key press does not prove who answered, so do not use it to approve sensitive actions.
+Answer and wait for the voice prompt before pressing **1**. The agent reports whether it received the key press. It won't redial automatically if the result is unclear.
 
-Use `agent-call-me -` for UTF-8 standard input. Each invocation dials once.
-
-<a id="verification"></a>
-## Historical device tests
-
-| Test item | Result |
-| --- | --- |
-| iPhone incoming call on the locked screen | The owner confirmed it rang while the screen was locked |
-| Five consecutive Chinese broadcasts on iPhone | 30 seconds between calls; the owner confirmed **5/5 had sound** |
-| iPhone key acknowledgement (one more call) | Playback completed, key **1** received, and the CLI returned `acknowledged=true` |
-| Simulated phone pressing 1, pressing 2, or pressing nothing | Only pressing 1 returned an acknowledgement |
-
-Android has not been tested.
-
-## License
-
-MIT — free to use, modify, and use commercially; just keep the author credit and a link to this repo.
-
-See [LICENSE](LICENSE). Author: jaylooloomi · Repo: https://github.com/jaylooloomi/agent-call-me
+By default, Microsoft processes the message for speech synthesis. Keep sensitive information out of the message. For offline speech, ask your agent to install `espeak-ng` and `sox` in Linux or WSL and set `AGENT_CALL_TTS=offline` before running the command.
