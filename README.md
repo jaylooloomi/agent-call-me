@@ -14,6 +14,13 @@
 </p>
 
 <p align="center">
+  <strong>Supported agents</strong><br>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/OpenAI%20Codex-176B56" alt="OpenAI Codex"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Claude%20Code-A6482B" alt="Claude Code"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Google%20Antigravity-245BBC" alt="Google Antigravity"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#flow">How it works</a> ·
   <a href="#install">Manual install</a> ·

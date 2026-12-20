@@ -14,6 +14,13 @@
 </p>
 
 <p align="center">
+  <strong>支援的 Agent</strong><br>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/OpenAI%20Codex-176B56" alt="OpenAI Codex"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Claude%20Code-A6482B" alt="Claude Code"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Google%20Antigravity-245BBC" alt="Google Antigravity"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start">快速開始</a> ·
   <a href="#flow">運作流程</a> ·
   <a href="#install">手動安裝</a> ·
