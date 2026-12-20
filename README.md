@@ -6,7 +6,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/agent-call-design/badges.svg" width="690" alt="Windows / Linux、Python 3.10+、PJSIP、Asterisk、Linphone SIP、iPhone 實測">
+  <img src="https://img.shields.io/badge/version-0.4.0-informational" alt="version 0.4.0">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="platform Windows | Linux">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
+  <a href="gateway/"><img src="https://img.shields.io/badge/tests-16%20passing-brightgreen" alt="tests 16 passing"></a>
 </p>
 
 <p align="center">
