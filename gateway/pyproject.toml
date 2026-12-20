@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-call-me"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = ["edge-tts>=7.4.2,<8", "miniaudio>=1.61,<2",
                 "pjsua2-python==2.15.1.post1; sys_platform == 'linux'"]
 requires-python = ">=3.10"
@@ -20,8 +20,5 @@ agent-call = "agent_call:main"
 py-modules = ["agent_call"]
 packages = ["agent_sip"]
 
-[tool.setuptools.package-dir]
-agent_sip = "asterisk"
-
 [tool.setuptools.package-data]
-agent_sip = ["Speak-Linphone.ps1", "Save-Linphone.ps1"]
+agent_sip = ["Invoke-Pjsip.ps1", "Save-Linphone.ps1"]

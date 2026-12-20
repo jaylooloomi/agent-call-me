@@ -16,7 +16,7 @@ if ($command) {
     if ($matchesFound.Count -ne 1) { throw 'Cannot identify a unique agent-call-me CLI. Use agent-call-setup.' }
     $cli = $matchesFound[0].FullName
 }
-$arguments = @('--backend','sip')
+$arguments = @('--backend','pjsip')
 if (!$Call) { $arguments += '--dry-run' }
 $arguments += '-'
 # Windows PowerShell 5.1 reads the global encoding for a native pipeline.

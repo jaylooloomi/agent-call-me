@@ -12,7 +12,7 @@
   <g transform="translate(278)">
     <rect width="140" height="26" rx="5" fill="#5359B7"/>
     <path d="M5 0H68V26H5Q0 26 0 21V5Q0 0 5 0" fill="#303747"/>
-    <text x="34.0" y="18">PJSIP</text><text x="104.0" y="18">Asterisk</text>
+    <text x="34.0" y="18">PJSIP</text><text x="104.0" y="18">WSL</text>
   </g>
   <g transform="translate(428)">
     <rect width="119" height="26" rx="5" fill="#BD4A12"/>

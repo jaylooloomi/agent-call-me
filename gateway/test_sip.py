@@ -1,44 +1,35 @@
+import os
 import subprocess
 import unittest
 from unittest.mock import patch
-import agent_sip
+
+from agent_sip import bridge, notify
 
 
-@patch("agent_sip.sys.platform", "win32")
-@patch.dict("os.environ", {"WINDIR": "C:/Windows", "AGENT_CALL_TTS": "offline"})
-class SipTests(unittest.TestCase):
-    @patch("agent_sip.subprocess.run")
-    def test_local_only(self, run):
-        run.return_value = subprocess.CompletedProcess([], 0, b"PASS SIPp")
-        self.assertEqual(agent_sip.notify("test", True)["status"], "ready")
-        self.assertNotIn("-Call", run.call_args.args[0])
-
-    @patch("agent_sip.subprocess.run")
-    def test_no_redial(self, run):
-        run.return_value = subprocess.CompletedProcess([], 0, b"SIP answered")
-        self.assertEqual(agent_sip.notify("test", False)["status"], "unknown")
+class BridgeTests(unittest.TestCase):
+    @patch("sys.platform", "win32")
+    @patch.dict(os.environ, WINDIR="C:/Windows")
+    @patch("subprocess.run")
+    def test_windows_modes_and_no_retry(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, b'{"status":"ready"}')
+        self.assertEqual(notify("中文", True)["status"], "ready")
+        self.assertEqual(run.call_args.args[0][-1], "DryRun")
+        self.assertEqual(run.call_args.kwargs["input"], "中文".encode())
+        run.reset_mock()
+        run.return_value = subprocess.CompletedProcess([], 1, b"private")
+        self.assertEqual(notify("test", False)["status"], "unknown")
+        self.assertEqual(run.call_args.args[0][-1], "Call")
         run.assert_called_once()
-        self.assertIn("-Call", run.call_args.args[0])
 
-    @patch("agent_sip.subprocess.run")
-    def test_playback(self, run):
-        run.return_value = subprocess.CompletedProcess([], 0, b"ACK_UNCONFIRMED\nAsterisk playback completed.")
-        result = agent_sip.notify("test", False)
-        self.assertEqual(result["status"], "sent")
-        self.assertFalse(result["audible_confirmed"])
-        self.assertFalse(result["acknowledged"])
+    @patch("agent_sip.bridge.notify")
+    def test_missing_profile_never_uses_linux_account(self, send):
+        self.assertEqual(bridge.handle({"mode": "Call"})["stage"], "credentials")
+        send.assert_not_called()
 
-    @patch("agent_sip.subprocess.run")
-    def test_ack(self, run):
-        run.return_value = subprocess.CompletedProcess([], 0, b"ACK_CONFIRMED\nAsterisk playback completed.")
-        self.assertTrue(agent_sip.notify("test", False)["acknowledged"])
-
-    @patch("agent_sip.subprocess.run")
-    def test_no_playback(self, run):
-        run.return_value = subprocess.CompletedProcess([], 1, b"ACK_CONFIRMED")
-        self.assertEqual(agent_sip.notify("test", False)["status"], "unknown")
-
-    def test_default(self):
-        import agent_call
-        with patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(agent_call.main(["hello"], {"sip": lambda *_: {"status": "sent"}}), 0)
+    @patch.dict(os.environ)
+    @patch("agent_sip.bridge.notify")
+    def test_forward_profile(self, send):
+        profile = dict(caller="test", owner="phone", password="dummy")
+        bridge.handle(dict(text="test", mode="Call", tts="offline", profile=profile))
+        send.assert_called_once_with("test", False, profile=profile)
+        self.assertEqual(os.environ["AGENT_CALL_TTS"], "offline")

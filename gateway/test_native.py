@@ -6,13 +6,9 @@ from agent_sip import linux, native
 
 
 class NativeTests(unittest.TestCase):
-    def test_no_docker_binding(self):
-        cfg = dict(caller="test", owner="phone", password="dummy")
-        self.assertIsNone(linux._validate(cfg, native=True)[0])
-        with self.assertRaises(KeyError):
-            linux._validate(cfg)
+    def test_invalid_destination(self):
         with self.assertRaises(ValueError):
-            linux._validate(dict(cfg, owner="other@domain"), native=True)
+            linux._validate(dict(caller="agent", owner="other@domain", password="dummy"))
 
     @unittest.skipUnless(native.sys.platform == "linux", "Linux only")
     @patch("importlib.util.find_spec", return_value=True)
@@ -26,7 +22,7 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][-1], "local")
         self.assertEqual(run.call_args.kwargs["input"], b"")
         run.reset_mock()
-        credentials.return_value = None, b"caller\nowner\ndummy\n"
+        credentials.return_value = b"caller\nowner\ndummy\n"
         run.return_value = subprocess.CompletedProcess([], 1, b"")
         self.assertEqual(native.notify("test", False), {"status": "unknown", "retry": False})
         run.assert_called_once()

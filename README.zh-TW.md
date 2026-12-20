@@ -6,10 +6,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.4.0-informational" alt="version 0.4.0">
+  <img src="https://img.shields.io/badge/version-0.5.0-informational" alt="version 0.5.0">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="platform Windows | Linux">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10+">
-  <a href="gateway/"><img src="https://img.shields.io/badge/tests-16%20passing-brightgreen" alt="tests 16 passing"></a>
+
   <a href="README.md"><img src="https://img.shields.io/badge/lang-English-green" alt="lang English"></a>
 </p>
 
@@ -40,9 +40,9 @@
 
 兩個 Skill 都在專案的 `.agents/skills/`。若 Agent 沒有自動載入，可請它直接讀取對應的 `SKILL.md`。從其他專案調用時，請提供該檔案的完整路徑。
 
-Linux 預設使用 **PJSIP**，免 Docker。Windows 預設使用 **Asterisk**。Linux 如需沿用 Asterisk，設定時加 `--asterisk`，每次呼叫加 `--backend sip`。
+Windows 透過 WSL Ubuntu 執行 PJSIP，Linux 直接執行 PJSIP。
 
-**預設使用 Edge TTS 台灣女聲 `zh-TW-HsiaoChenNeural`。** 正文與按鍵提示會傳至 Microsoft 合成，包含 `--dry-run`。請勿輸入敏感資訊。若合成失敗，CLI 會回傳 `validation_failed` 和 `stage=tts`，不會撥號。離線合成請在 PowerShell 設定 `$env:AGENT_CALL_TTS="offline"`（需 Microsoft Hanhan Desktop），或在 Linux 執行 `export AGENT_CALL_TTS=offline`（需 espeak-ng 和 sox）。設為 `edge` 可切回預設。
+**預設使用 Edge TTS 台灣女聲 `zh-TW-HsiaoChenNeural`。** 正文與按鍵提示會傳至 Microsoft 合成，包含 `--dry-run`。請勿輸入敏感資訊。若合成失敗，CLI 會回傳 `validation_failed` 和 `stage=tts`，不會撥號。離線合成請在 PowerShell 設定 `$env:AGENT_CALL_TTS="offline"`（需 WSL Ubuntu espeak-ng + sox），或在 Linux 執行 `export AGENT_CALL_TTS=offline`（需 espeak-ng 和 sox）。設為 `edge` 可切回預設。
 
 ```powershell
 # 本機模擬，手機不會響
@@ -55,10 +55,10 @@ agent-call-me "測試全部通過，可以查看部署報告了。"
 <a id="flow"></a>
 ## 從一段文字到一通來電
 
-![Agent 將文字交給 CLI，Windows 或 Linux 合成語音，PJSIP 或 Asterisk 撥給 Linphone，按鍵 1 回傳確認](docs/agent-call-design/linphone-flow.svg)
+![Agent 將文字交給 CLI，Windows 或 Linux 合成語音，PJSIP 撥給 Linphone，按鍵 1 回傳確認](docs/agent-call-design/linphone-flow.svg)
 
 1. **Agent 準備訊息。** 傳入最長 35 秒的中文播報內容。收話帳號已預先綁定，Agent 不必知道密碼。
-2. **電腦撥號。** Windows 或 Linux 預設透過 Edge TTS 合成語音，再由 PJSIP 或 Asterisk 透過 SIP 撥給手機上的 Linphone。
+2. **電腦撥號。** Windows 或 Linux 預設透過 Edge TTS 合成語音，再由 PJSIP 透過 SIP 撥給手機上的 Linphone。
 3. **你接聽。** 接通後等待約 2 秒開始播報。聽到「收到通知，請按一確認」後，打開通話鍵盤按 **1**。提示結束後最多等 8 秒，系統只讀取一個按鍵。
 4. **Agent 收到結果。** CLI 回傳 JSON，讓 Agent 區分播放完成與按鍵確認。結果不明時不自動重撥。
 
@@ -84,12 +84,12 @@ agent-call-me "測試全部通過，可以查看部署報告了。"
 | --- | --- |
 | Windows 主機 | Windows PowerShell 5.1、Windows Python 3.10 以上、可連線至 Edge TTS |
 | Linux 主機 | Python 3.10 以上、可連線至 Edge TTS |
-| Docker | 只有 Asterisk 需要。Windows 從名為 `Ubuntu` 的 WSL 發行版執行 Docker |
+| WSL Ubuntu | Windows 需要 Ubuntu 和下方指定的虛擬環境 |
 | Linphone | 兩個由你控制的 [Linphone 帳號](https://subscribe.linphone.org/)，一個給電腦撥出，另一個登入手機收話。手機需允許通知和來電。 |
 
 使用官方 Linphone App 即可接聽，不需自行編譯 iOS App。請使用官方帳號收話，第三方 SIP 帳號有[手機推播限制](https://www.linphone.org/en/faq/)。
 
-### Linux 預設安裝（PJSIP，免 Docker）
+### Linux 安裝（PJSIP）
 
 Linux 預設用 PJSIP 直接撥給 Linphone。以下從專案根目錄執行，需有相容的 Python 套件、可寫的 `/dev/shm` 及系統 CA 憑證。已在 Ubuntu x86_64、Python 3.12 驗證本機音訊和按鍵 1，iPhone 收到來電並響鈴，另一次接聽測試中使用者確認聽到語音，PJSIP 收到按鍵 1。
 
@@ -100,50 +100,25 @@ python -m pip install ./gateway
 agent-call-me --dry-run '你好，這是中文語音測試。'
 ```
 
-模擬使用本機 SIP 收話端，不讀帳密。真機需能以 TLS 連到 `sip.linphone.org:5061` 並收發 UDP 語音。模擬通過後，若尚未設定帳號，請本人在私人終端執行 `python -m agent_sip.linux`，輸入主叫、手機帳號名稱與主叫密碼。這會建立或覆寫明文設定檔 `~/.config/agent-call-me/owner.json`（0600），沒有 Docker 映像綁定。已有 Linux 帳密時可沿用，不必重設。使用 systemd 憑證時只需 `caller`、`owner`、`password`。
+模擬使用本機 SIP 收話端，不讀帳密。真機需能以 TLS 連到 `sip.linphone.org:5061` 並收發 UDP 語音。模擬通過後，若尚未設定帳號，請本人在私人終端執行 `python -m agent_sip.linux`，輸入主叫、手機帳號名稱與主叫密碼。這會建立或覆寫明文設定檔 `~/.config/agent-call-me/owner.json`（0600）。已有 Linux 帳密時可沿用，不必重設。使用 systemd 憑證時只需 `caller`、`owner`、`password`。
 
 取得撥號授權後，用 `agent-call-me '你好，這是來電測試。'` 撥一次。亦可明確指定 `--backend pjsip`。若回傳 `unknown`，不要自動重撥。
 
-### Linux 選用 Asterisk
+### Windows 安裝（WSL Ubuntu）
 
-以下以 Ubuntu 為例，在可執行 Docker 的可信任帳戶下，從專案根目錄操作。Windows 使用者請跳到下一節。
-
-```bash
-sudo apt-get install python3-venv
-python3 -m venv ~/.venvs/agent-call-me
-source ~/.venvs/agent-call-me/bin/activate
-python -m pip install ./gateway
-docker build -t agent-call-sip-lab:tts ./gateway/asterisk
-agent-call-me --backend sip --dry-run '你好，這是中文語音測試。'
-```
-
-確認回傳 `ready` 後，在自己的互動式終端執行 `python -m agent_sip.linux --asterisk`。依序輸入主叫帳號、手機帳號（只填 @ 前的名稱）和主叫 SIP 密碼。這會建立或替換 `~/.config/agent-call-me/owner.json`，綁定目前映像 ID，不會撥號。**此檔為明文**，目錄權限 0700，檔案 0600，僅適用於可信任的私人帳戶。請勿貼到聊天、提交到 Git 或沿用 Windows 的 DPAPI 檔案。
-
-雲端服務可用 systemd 的 `LoadCredentialEncrypted=owner.json:…` 提供含 `caller`、`owner`、`password`、`image` 的 JSON。映像 ID 用 `docker image inspect --format '{{.Id}}' agent-call-sip-lab:tts` 取得。設定了 `CREDENTIALS_DIRECTORY` 時，CLI 只讀該目錄的 `owner.json`，須由執行帳戶持有，群組和其他人不可存取。重建映像後更新綁定。Agent 可直接使用虛擬環境中 CLI 的完整路徑。
-
-確認手機已登入並鎖屏後，執行 `agent-call-me --backend sip '你好，這是來電測試。'`。若收到 `validation_failed`，檢查語音長度、工具、Docker 映像及設定檔權限。
-
-### 2. Windows 建置並在本機試跑
-
-在專案根目錄使用 Windows PowerShell。從舊版升級時，先用同一個 Python 執行 `python -m pip uninstall agent-call-local`，並從乾淨的工作目錄建置，以免打包舊快取。
+從專案根目錄執行。兩端套件請一起更新。Ubuntu 需有 python3-venv 和 CA 憑證。
 
 ```powershell
-wsl.exe -d Ubuntu -e docker build -t agent-call-sip-lab:tts ./gateway/asterisk
+wsl.exe -d Ubuntu -e /bin/sh -c 'python3 -m venv ~/.venvs/agent-call-me && ~/.venvs/agent-call-me/bin/python -m pip install ./gateway'
 python -m pip install --user ./gateway
-agent-call-me --dry-run "中文語音測試"
+.\.agents\skills\call-owner\scripts\Invoke-OwnerCall.ps1 -Message 'Test'
 ```
 
-看到 `status=ready` 表示語音合成和模擬通話通過。若找不到指令，執行 [Check-Setup.ps1](.agents/skills/agent-call-setup/scripts/Check-Setup.ps1) 查看 CLI 完整路徑與缺少的環境設定。
-
-### 3. 綁定主叫與收話帳號
-
-把以下範例換成自己的帳號名稱，省略 `sip:` 和 `@sip.linphone.org`。在本機視窗輸入**主叫帳號**的 SIP 密碼，不要貼到聊天或寫入指令。
+模擬回傳 ready 後，只有首次設定才需要執行下列指令。既有 Windows DPAPI 設定可沿用。真機撥號時，解密後的密碼經標準輸入送至 WSL，請只使用可信任的 Ubuntu 環境。
 
 ```powershell
-.\gateway\asterisk\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
+.\gateway\agent_sip\Save-Linphone.ps1 -Caller 'caller_name' -Owner 'owner_name'
 ```
-
-密碼由 Windows DPAPI 保護。設定綁定目前使用者和 Docker 映像 ID，更換映像後需重新綁定。只讓可信任的同帳戶程序使用。現在可以鎖定手機，用[快速開始](#quick-start)的真機指令測試。
 
 <a id="receipt"></a>
 ## Agent 如何判斷通知已確認？
@@ -169,7 +144,7 @@ agent-call-me --dry-run "中文語音測試"
 
 **判斷是否收到回覆，請讀取 `acknowledged`。** 結束碼 0 也可能代表已播完但未按鍵。系統無法直接驗證手機喇叭有沒有出聲，因此即使收到按鍵，`audible_confirmed` 仍為 false。按鍵無法證明接聽者身分，不可用來核准敏感操作。
 
-動態文字可透過 `agent-call-me -` 的 UTF-8 標準輸入傳入。舊指令 `agent-call` 和參數 `--backend sip` 仍可使用。每次執行只撥一通。
+以 UTF-8 標準輸入傳入動態文字可用 `agent-call-me -`。每次只撥一通。
 
 <a id="verification"></a>
 ## 驗證紀錄
@@ -181,7 +156,7 @@ agent-call-me --dry-run "中文語音測試"
 | iPhone 按鍵確認（另測一通） | 播放完成，收到按鍵 **1**，CLI 回傳 `acknowledged=true` |
 | 模擬手機按 1、按 2 或不按鍵 | 只有按 1 回傳確認 |
 
-以上為 Windows 驗收紀錄。另以 WSL Ubuntu 搭配 Edge TTS 台灣女聲撥打 iPhone，使用者確認接聽前有鈴聲、接聽後聽到中文語音，系統收到按鍵 1。Android 尚未實測。詳見 [Linphone 實作與測試紀錄](gateway/asterisk/README.md)。
+Android 尚未實測。
 
 ## 授權
 

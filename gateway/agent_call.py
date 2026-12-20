@@ -6,14 +6,12 @@ import sys
 
 def main(argv=None, backends=None):
     if backends is None:
-        from agent_sip import notify as sip_notify
-        from agent_sip.native import notify as native_notify
-        backends = {"sip": sip_notify, "pjsip": native_notify}
+        from agent_sip import notify
+        backends = {"pjsip": notify}
     parser = argparse.ArgumentParser(prog="agent-call-me", description="Call the configured Linphone owner once")
     parser.add_argument("message", nargs="?", help="message, or - to read UTF-8 stdin")
     parser.add_argument("--dry-run", action="store_true", help="validate speech without dialing")
-    parser.add_argument("--backend", default="pjsip" if sys.platform == "linux" else "sip",
-                        help="Linphone via sip (Asterisk) or pjsip (Linux), default: %(default)s")
+    parser.add_argument("--backend", default="pjsip", help="Linphone via PJSIP")
     args = parser.parse_args(argv)
     backend = backends.get(args.backend)
     if backend is None or args.message is None:

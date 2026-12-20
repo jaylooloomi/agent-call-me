@@ -1,4 +1,4 @@
-"""Native Linux speech and Docker transport for Linphone."""
+"""Native Linux speech and credentials for Linphone."""
 import base64
 import json
 import os
@@ -22,7 +22,7 @@ def _speech(text):
     return base64.b64encode(pcm)
 
 
-def _credentials(native=False):
+def _credentials():
     path = Path(os.environ.get("CREDENTIALS_DIRECTORY") or
                 Path.home() / ".config" / "agent-call-me") / "owner.json"
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -32,26 +32,17 @@ def _credentials(native=False):
                 or info.st_mode & 0o077):
             raise PermissionError("Expected private owner credentials")
         config = json.load(stream)
-    return _validate(config, native)
+    return _validate(config)
 
 
-def _validate(config, native=False):
+def _validate(config):
     caller, owner = config["caller"], config["owner"]
-    password, image = config["password"], None if native else config["image"]
+    password = config["password"]
     if (not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", s) for s in (caller, owner))
             or caller.lower() == owner.lower()
-            or not re.fullmatch(r"[A-Za-z0-9._+/@%=-]+", password)
-            or (not native and not re.fullmatch(r"sha256:[0-9a-f]{64}", image))):
+            or not re.fullmatch(r"[A-Za-z0-9._+/@%=-]+", password)):
         raise ValueError("Invalid owner settings")
-    return image, f"{caller}\n{owner}\n{password}\n".encode()
-
-
-def _image(image):
-    inspect = _output(["docker", "image", "inspect", image])
-    metadata, = json.loads(inspect)
-    if metadata["Config"]["Labels"].get("agentcall.ack") != "1":
-        raise ValueError("Rebuild SIP image")
-    return metadata["Id"]
+    return f"{caller}\n{owner}\n{password}\n".encode()
 
 
 def setup():
@@ -71,38 +62,18 @@ def setup():
         sys.exit("Expected a private configuration directory (0700).")
     import argparse
     parser = argparse.ArgumentParser()
-    backend = parser.add_mutually_exclusive_group()
-    backend.add_argument("--pjsip", dest="pjsip", action="store_true", default=True,
-                         help="Configure native PJSIP (default)")
-    backend.add_argument("--asterisk", dest="pjsip", action="store_false",
-                         help="Bind credentials to the Docker image for --backend sip")
-    native = parser.parse_args().pjsip
-    config = {"image": None if native else _image("agent-call-sip-lab:tts"),
-              "caller": input("Caller username: ").strip(),
+    parser.parse_args()
+    config = {"caller": input("Caller username: ").strip(),
               "owner": input("Owner username: ").strip(),
               "password": getpass.getpass("Caller SIP password: ")}
     try:
-        _validate(config, native)
+        _validate(config)
     except ValueError:
-        sys.exit("Invalid usernames, password characters or image ID.")
+        sys.exit("Invalid usernames, password characters.")
     with tempfile.NamedTemporaryFile(dir=directory, mode="w", delete=False) as f:
         json.dump(config, f)
     os.replace(f.name, directory / "owner.json")
     print("Saved private owner.json (0600, unencrypted). No call placed.")
-
-
-def launch(text, dry_run, audio):
-    image, prefix = ("agent-call-sip-lab:tts", b"") if dry_run else _credentials()
-    image = _image(image)
-    if audio is None:
-        clip = _speech(text)
-        prompt = _speech("收到通知，請按一確認。")
-        audio = prompt + b"\n" + clip + b"\n"
-    cmd = ["docker", "run", "--rm", "-i", "--tmpfs", "/tmp", "--tmpfs",
-           "/etc/asterisk", "--pull=never", image,
-           "local" if dry_run else "ring", "speech"]
-    return subprocess.run(cmd, input=prefix + audio,
-                          capture_output=True, timeout=150)
 
 
 if __name__ == "__main__":

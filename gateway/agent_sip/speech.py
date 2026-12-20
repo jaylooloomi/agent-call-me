@@ -1,4 +1,4 @@
-"""Prepare the two base64 PCM lines expected by lab.sh."""
+"""Prepare the two base64 PCM lines for the PJSIP worker."""
 import asyncio
 import base64
 import os

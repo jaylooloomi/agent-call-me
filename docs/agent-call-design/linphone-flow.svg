@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 304" role="img" aria-labelledby="title desc">
   <title id="title">agent-call-me 中文語音通知流程</title>
-  <desc id="desc">Agent 執行 CLI，Windows 或 Linux 透過 Edge TTS 合成中文，PJSIP 或 Asterisk 撥給 Linphone。聽完通知後，依提示按 1 確認。系統最多等待 8 秒，CLI 回傳 acknowledged，按 1 為 true，其他按鍵或逾時為 false。</desc>
+  <desc id="desc">Agent 執行 CLI，Windows 或 Linux 透過 Edge TTS 合成中文，PJSIP 撥給 Linphone。聽完通知後，依提示按 1 確認。系統最多等待 8 秒，CLI 回傳 acknowledged，按 1 為 true，其他按鍵或逾時為 false。</desc>
   <defs>
     <linearGradient id="bg" x2="1" y2="1">
       <stop stop-color="#101629"/><stop offset="1" stop-color="#212650"/>
@@ -29,7 +29,7 @@
   </g>
   <g class="name">
     <text x="132" y="158">agent-call-me</text><text x="377" y="158">Windows / Linux</text>
-    <text x="622" y="158">PJSIP / Asterisk</text><text x="867" y="158">Linphone</text>
+    <text x="622" y="158">PJSIP</text><text x="867" y="158">Linphone</text>
   </g>
   <g class="sub">
     <text x="132" y="191">Agent 傳入文字</text><text x="377" y="191">Edge TTS 台灣女聲</text>

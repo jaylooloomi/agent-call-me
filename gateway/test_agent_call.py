@@ -9,8 +9,8 @@ from agent_call import main
 
 class CliTests(unittest.TestCase):
     def test_platform_defaults_and_override(self):
-        for platform, flags, expected in (("linux", [], "pjsip"), ("win32", [], "sip"),
-                                          ("linux", ["--backend", "sip"], "sip")):
+        for platform, flags, expected in (("linux", [], "pjsip"), ("win32", [], "pjsip"),
+                                          ("linux", ["--backend", "pjsip"], "pjsip")):
             backends = {key: Mock(return_value={"status": "ready"}) for key in ("sip", "pjsip")}
             with patch.object(sys, "platform", platform), redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(main([*flags, "--dry-run", "test"], backends), 0)
