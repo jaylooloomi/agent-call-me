@@ -182,3 +182,9 @@ Dynamic text can be passed in through UTF-8 standard input with `agent-call-me -
 | Simulated phone pressing 1, pressing 2, or pressing nothing | Only pressing 1 returned an acknowledgement |
 
 The above is the Windows acceptance record. Separately, using WSL Ubuntu with the Edge TTS Taiwanese female voice, an iPhone was dialed. The user confirmed hearing the ring before answering and the Chinese speech after answering, and the system received key 1. Android has not been tested yet. For details, see the [Linphone implementation and test record](gateway/asterisk/README.md).
+
+## License
+
+MIT — free to use, modify, and use commercially; just keep the author credit and a link to this repo.
+
+See [LICENSE](LICENSE). Author: jaylooloomi · Repo: https://github.com/jaylooloomi/agent-call-me
