@@ -21,12 +21,17 @@
 
 <p align="center">
   <a href="#install">1. Install and configure</a> ·
-  <a href="#quick-start">2. Ask your agent to call you</a>
+  <a href="#quick-start">2. Ask your agent to call you</a> ·
+  <a href="#screenshots">3. Screenshots &amp; flow</a>
 </p>
 
 <p align="center">
-  <img src="docs/agent-call-design/ios-b-call-history.png" width="760" alt="Original B-version iPhone design mockup: the left side shows the Agent call history, the right side shows the answer and decline buttons">
-  <br><sub>Original B-version interface design mockup. The actual incoming call is shown by Linphone and the phone's system.</sub>
+  <img src="docs/media/agent-call-demo.gif" width="820" alt="Animated demo of agent-call-me: AI Agent finishes tests, places a Linphone SIP call, plays Mandarin voice on the locked phone screen, and receives DTMF key 1 confirmation">
+  <br>
+  <sub>
+    Interactive workflow animation · <a href="docs/media/agent-call-intro.mp4">▶ Watch full HD intro video with Mandarin voice &amp; DTMF audio (MP4)</a><br>
+    Visual preview of the end-to-end flow. Actual incoming calls are displayed by Linphone and your phone's system UI.
+  </sub>
 </p>
 
 <a id="install"></a>
@@ -92,3 +97,28 @@ Give your agent one of these prompts. If it can't find `$call-owner`, ask it to 
 Answer and wait for the voice prompt before pressing **1**. The agent reports whether it received the key press. It won't redial automatically if the result is unclear.
 
 By default, Microsoft processes the message for speech synthesis. Keep sensitive information out of the message. For offline speech, ask your agent to install `espeak-ng` and `sox` in Linux or WSL and set `AGENT_CALL_TTS=offline` before running the command.
+
+<a id="screenshots"></a>
+
+## 3. Screenshots & flow
+
+**Agent CLI to locked-screen incoming call**
+
+<p align="center">
+  <img src="docs/media/screenshot-overview.png" width="820" alt="Unified overview showing the AI Agent terminal invoking agent-call-me on the left and the incoming Linphone call on the locked iPhone screen on the right">
+</p>
+
+**Phone experience: ring, Mandarin TTS playback, and press 1 to confirm**
+
+<p align="center">
+  <img src="docs/media/screenshot-call-flow.png" width="820" alt="Three consistent iPhone screens: lock screen incoming call, Mandarin voice notification playback, and numeric keypad pressing 1 for DTMF confirmation">
+</p>
+
+**Architecture & DTMF feedback loop**
+
+<p align="center">
+  <img src="docs/media/screenshot-architecture.png" width="820" alt="System architecture diagram: AI Agent CLI to Mandarin TTS, PJSIP TLS/SRTP worker, Linphone incoming call, and DTMF 1 confirmation returning acknowledged true">
+</p>
+
+> Want the full narrated walkthrough? Download or play the [HD intro video (`docs/media/agent-call-intro.mp4`)](docs/media/agent-call-intro.mp4) featuring the actual `zh-TW-HsiaoChenNeural` voice prompt and DTMF key `1` confirmation.
+

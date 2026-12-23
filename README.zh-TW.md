@@ -21,12 +21,17 @@
 
 <p align="center">
   <a href="#install">1. 安裝與設定</a> ·
-  <a href="#quick-start">2. 讓 Agent 打電話給你</a>
+  <a href="#quick-start">2. 讓 Agent 打電話給你</a> ·
+  <a href="#screenshots">3. 畫面預覽與運作流程</a>
 </p>
 
 <p align="center">
-  <img src="docs/agent-call-design/ios-b-call-history.png" width="760" alt="原始 B 版 iPhone 設計稿，左側顯示 Agent 來電紀錄，右側顯示接聽與拒絕按鈕">
-  <br><sub>原始 B 版介面設計稿。實際來電由 Linphone 和手機系統顯示。</sub>
+  <img src="docs/media/agent-call-demo.gif" width="820" alt="agent-call-me 完整流程動圖：AI Agent 完成測試後透過 PJSIP 撥打 Linphone，手機鎖屏接聽中文語音並按 1 回傳確認">
+  <br>
+  <sub>
+    完整互動流程動畫 · <a href="docs/media/agent-call-intro.mp4">▶ 觀看含中文語音與按鍵音效的 HD 介紹影片（MP4）</a><br>
+    端對端流程視覺示意。實際來電畫面由 Linphone 與手機系統顯示。
+  </sub>
 </p>
 
 <a id="install"></a>
@@ -92,3 +97,28 @@ agent-call-me --dry-run '你好，這是中文語音測試。'
 接聽後，等語音提示再按 **1**。Agent 會回報是否收到按鍵。若結果不明，不會自動重撥。
 
 預設會把通知文字送到 Microsoft 合成語音，請勿包含機密。若要離線播報，請讓 Agent 在 Linux 或 WSL 安裝 `espeak-ng` 和 `sox`，並在執行前設定 `AGENT_CALL_TTS=offline`。
+
+<a id="screenshots"></a>
+
+## 3. 畫面預覽與運作流程
+
+**Agent 終端機撥號與手機鎖屏來電總覽**
+
+<p align="center">
+  <img src="docs/media/screenshot-overview.png" width="820" alt="左側為 AI Agent 終端機執行 agent-call-me，右側為手機鎖屏顯示 Linphone Agent 來電畫面">
+</p>
+
+**手機端三階段體驗：鎖屏響鈴 → 中文語音播報 → 按 1 確認**
+
+<p align="center">
+  <img src="docs/media/screenshot-call-flow.png" width="820" alt="三階段統一風格手機畫面：鎖屏來電、Edge TTS 中文語音播放、開啟鍵盤按 1 傳送 DTMF 確認">
+</p>
+
+**系統架構與 DTMF 按鍵回傳流程**
+
+<p align="center">
+  <img src="docs/media/screenshot-architecture.png" width="820" alt="系統架構圖：AI Agent CLI 經中文 TTS 與 PJSIP TLS/SRTP 撥給 Linphone，並透過 DTMF 按鍵 1 回傳 acknowledged: true">
+</p>
+
+> 想聽實際語音與按鍵確認效果？可點選或下載 [HD 介紹影片（`docs/media/agent-call-intro.mp4`）](docs/media/agent-call-intro.mp4)，內含實際使用的 `zh-TW-HsiaoChenNeural` 中文女聲播報與 DTMF 按鍵 `1` 音效。
+
