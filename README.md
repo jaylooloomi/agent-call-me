@@ -26,10 +26,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/agent-call-demo.gif" width="820" alt="Animated demo of agent-call-me: AI Agent finishes tests, places a Linphone SIP call, plays Mandarin voice on the locked phone screen, and receives DTMF key 1 confirmation">
+  <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4"><img src="docs/media/agent-call-demo.gif" width="820" alt="Animated demo of agent-call-me: AI Agent finishes tests, places a Linphone SIP call, plays Mandarin voice on the locked phone screen, and receives DTMF key 1 confirmation"></a>
   <br>
   <sub>
-    Interactive workflow animation · <a href="docs/media/agent-call-intro.mp4">▶ Watch full HD intro video with Mandarin voice &amp; DTMF audio (MP4)</a><br>
+    Interactive workflow animation · <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4">▶ Watch full HD intro video with Mandarin voice &amp; DTMF audio (MP4)</a><br>
     Visual preview of the end-to-end flow. Actual incoming calls are displayed by Linphone and your phone's system UI.
   </sub>
 </p>
@@ -120,5 +120,5 @@ By default, Microsoft processes the message for speech synthesis. Keep sensitive
   <img src="docs/media/screenshot-architecture.png" width="820" alt="System architecture diagram: AI Agent CLI to Mandarin TTS, PJSIP TLS/SRTP worker, Linphone incoming call, and DTMF 1 confirmation returning acknowledged true">
 </p>
 
-> Want the full narrated walkthrough? Download or play the [HD intro video (`docs/media/agent-call-intro.mp4`)](docs/media/agent-call-intro.mp4) featuring the actual `zh-TW-HsiaoChenNeural` voice prompt and DTMF key `1` confirmation.
+> Want the full narrated walkthrough? Download or play the [HD intro video (`docs/media/agent-call-intro.mp4`)](https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4) featuring the actual `zh-TW-HsiaoChenNeural` voice prompt and DTMF key `1` confirmation.
 
