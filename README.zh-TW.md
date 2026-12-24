@@ -26,10 +26,10 @@
 </p>
 
 <p align="center">
-  <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4"><img src="docs/media/agent-call-demo.gif" width="820" alt="agent-call-me 完整流程動圖：AI Agent 完成測試後透過 PJSIP 撥打 Linphone，手機鎖屏接聽中文語音並按 1 回傳確認"></a>
+  <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-zh.mp4"><img src="docs/media/agent-call-zh.gif" width="720" alt="在手機按 1，電腦上的 Agent 顯示已收到回覆。"></a>
   <br>
   <sub>
-    完整互動流程動畫 · <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4">▶ 觀看含中文語音與按鍵音效的 HD 介紹影片（MP4）</a><br>
+    <a href="https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-zh.mp4">▶ 觀看 20 秒示範，含中文語音與按鍵音（MP4）</a><br>
     端對端流程視覺示意。實際來電畫面由 Linphone 與手機系統顯示。
   </sub>
 </p>
@@ -120,5 +120,5 @@ agent-call-me --dry-run '你好，這是中文語音測試。'
   <img src="docs/media/screenshot-architecture.png" width="820" alt="系統架構圖：AI Agent CLI 經中文 TTS 與 PJSIP TLS/SRTP 撥給 Linphone，並透過 DTMF 按鍵 1 回傳 acknowledged: true">
 </p>
 
-> 想聽實際語音與按鍵確認效果？可點選或下載 [HD 介紹影片（`docs/media/agent-call-intro.mp4`）](https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-intro.mp4)，內含實際使用的 `zh-TW-HsiaoChenNeural` 中文女聲播報與 DTMF 按鍵 `1` 音效。
+> 想聽實際語音與按鍵確認效果？可點選或下載 [HD 介紹影片（`docs/media/agent-call-zh.mp4`）](https://cdn.jsdelivr.net/gh/jaylooloomi/agent-call-me@main/docs/media/agent-call-zh.mp4)，內含實際使用的 `zh-TW-HsiaoChenNeural` 中文女聲播報與 DTMF 按鍵 `1` 音效。
 
